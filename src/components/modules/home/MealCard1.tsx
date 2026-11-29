@@ -26,12 +26,11 @@ type MealCardType = {
 
 export function MealCard1({ meal }: { meal: MealCardType }) {
   const [isHovered, setIsHovered] = useState(false);
-  const [cartLoading, setCartLoading] = useState(false);
   const [userData, setUserData] = useState<any>(null);
 
   const queryClient = useQueryClient();
 
-  // ── User fetch (আগের মতোই) ──
+  // ── User fetch ──
   useEffect(() => {
     const fetchUser = async () => {
       const session = await getCurrentUser();
@@ -40,40 +39,51 @@ export function MealCard1({ meal }: { meal: MealCardType }) {
     fetchUser();
   }, []);
 
-  // ── Add to Cart (আগের মতোই) ──
-  const handleAddToCart = async (mealId: string) => {
-    const toastId = toast.loading("Adding to cart");
-    setCartLoading(true);
-    try {
-      if (!userData) {
-        return toast.error("User Need to login to add to cart", {
-          id: toastId,
-        });
-      }
-      if (userData.role !== Roles.CUSTOMER) {
-        return toast.error("Only Customer user can add to cart", {
-          id: toastId,
-        });
-      }
-
-      const result = await createCartWithCartItem({
+  // ── Add to Cart (useMutation) ──
+  const { mutate: addToCartMutation, isPending: cartLoading } = useMutation({
+    mutationFn: (mealId: string) => {
+      if (!userData?.id) throw new Error("User not logged in");
+      return createCartWithCartItem({
         userId: userData.id,
         mealId,
         quantity: 1,
       });
+    },
 
+    onMutate: () => {
+      const toastId = toast.loading("Adding to cart");
+      return { toastId };
+    },
+
+    onSuccess: (result, _mealId, context) => {
       if (result?.id) {
-        toast.success(`Added 1 x ${meal?.title} to cart`, { id: toastId });
-        // চাইলে cart query-ও invalidate করতে পারো:
-        // queryClient.invalidateQueries({ queryKey: ["user-cart"] });
+        toast.success(`Added 1 x ${meal?.title} to cart`, {
+          id: context?.toastId,
+        });
+        // 👇 cart page auto-refetch হবে
+        queryClient.invalidateQueries({ queryKey: ["user-cart"] });
       } else {
-        toast.error("Failed to add to cart", { id: toastId });
+        toast.error("Failed to add to cart", { id: context?.toastId });
       }
-    } catch (error: any) {
-      toast.error(error?.message ?? "Something went wrong", { id: toastId });
-    } finally {
-      setCartLoading(false);
+    },
+
+    onError: (error: any, _mealId, context) => {
+      toast.error(error?.message ?? "Something went wrong", {
+        id: context?.toastId,
+      });
+    },
+  });
+
+  const handleAddToCart = (mealId: string) => {
+    if (!userData) {
+      toast.error("User Need to login to add to cart");
+      return;
     }
+    if (userData.role !== Roles.CUSTOMER) {
+      toast.error("Only Customer user can add to cart");
+      return;
+    }
+    addToCartMutation(mealId);
   };
 
   // ── Add to Wishlist (useMutation) ──
@@ -81,7 +91,6 @@ export function MealCard1({ meal }: { meal: MealCardType }) {
     useMutation({
       mutationFn: (mealId: string) => createWishList(mealId),
 
-      // loading toast তৈরি করে context হিসেবে toastId ফেরত দাও
       onMutate: () => {
         const toastId = toast.loading("Adding to wish list");
         return { toastId };
@@ -92,7 +101,6 @@ export function MealCard1({ meal }: { meal: MealCardType }) {
           toast.success(`Added ${meal?.title} to wish list`, {
             id: context?.toastId,
           });
-          // 👇 prefix-match — ["user-wishlist", queryString] সব invalidate হবে
           queryClient.invalidateQueries({ queryKey: ["user-wishlist"] });
         } else {
           toast.error("This item is already in your Wish List", {
