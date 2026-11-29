@@ -5,7 +5,7 @@ import { ICuisine } from "./cuisine.type";
 import { IDietery } from "./dietery.type";
 import { IOrderItem } from "./order.type";
 import { IReview } from "./review.type";
-import { IWishlistItem } from "./wishlist.type";
+import { IWishlistItemWithMeal } from "./wishlist.type";
 
 export interface IMeal {
   id: string;
@@ -31,6 +31,6 @@ export interface IMeal {
   dietery?: IDietery;
   orderItems?: IOrderItem[];
   reviews?: IReview[];
-  wishlistItems?: IWishlistItem[];
+  wishlistItems?: IWishlistItemWithMeal[];
   cartItems?: ICartItem[];
 }

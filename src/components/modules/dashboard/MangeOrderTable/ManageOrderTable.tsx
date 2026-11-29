@@ -6,6 +6,9 @@ import { useTableQueryParams } from "@/hooks/useTableQueryParams";
 import { useQuery } from "@tanstack/react-query";
 import { orderTableColumn } from "./column/OrderTableColumn";
 import { getUserOrders } from "@/actions/order.action";
+import OrderStatusFilter from "./filters/OrderStatusFilter";
+import PaymentStatusFilter from "./filters/PaymentStatusFilter";
+import PaymentGatewayFilter from "./filters/PaymentGatewayFilter";
 
 const ManageOrderTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -41,6 +44,13 @@ const ManageOrderTable = ({ queryString }: { queryString: string }) => {
           onChange: handleSearchChange,
           placeholder: "Search by name, phone, meal...",
         },
+        filters: (
+          <>
+            <OrderStatusFilter />
+            <PaymentStatusFilter />
+            <PaymentGatewayFilter />
+          </>
+        ),
         onClearFilters: () =>
           clearFilterKeys([
             "search",

@@ -1,4 +1,7 @@
 import { env } from "@/env"
+import { httpClient } from "@/lib/http/httpClient";
+import { ICart } from "@/types/cart.type";
+import { IPaginatedData } from "@/types/pagination.type";
 import { cookies } from "next/headers";
 
 
@@ -20,19 +23,10 @@ const createCartWithCartItem = async ({ userId, mealId, quantity }: { userId: st
     return res;
 }
 
-const getUserCart = async () => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/cart`, {
-        headers: {
-            "Content-type": "application/json",
-            Cookie: cookieStore.toString(),
-        },
-        next: {
-            tags: ["user-cart"]
-        }
-    });
-    const res = await result.json();
-    return res;
+const getUserCart = async (queryString?: string) => {
+    const response = await httpClient.get<IPaginatedData<ICart>>(`${BACKEND_URL}/api/cart?${queryString}`);
+
+    return response;
 }
 
 const deleteUserCartItem = async (cartId: string, userId: string, mealId: string) => {

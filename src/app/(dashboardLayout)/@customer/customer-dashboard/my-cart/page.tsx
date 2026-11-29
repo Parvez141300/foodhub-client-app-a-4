@@ -1,11 +1,9 @@
 import LoadingSpinner from "@/components/global/LoadingSpinner";
 import CartTable from "@/components/modules/dashboard/Cart/CartTable";
 import { cartService } from "@/services/cart.service";
-import { userServices } from "@/services/user.service";
 import React, { Suspense } from "react";
 
 const CartPage = async () => {
-  const userData = await userServices.getSession();
   const cartData = await cartService.getUserCart();
   console.log("cart data", cartData);
   return (

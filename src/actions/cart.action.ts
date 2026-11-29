@@ -16,6 +16,6 @@ export const deleteUserCartItem = async (cartId: string, userId: string, mealId:
 }
 
 export const getUserCart = async (userId: string) => {
-    const result = await cartService.getUserCart(userId);
+    const result = await cartService.getUserCart();
     return result;
 }
