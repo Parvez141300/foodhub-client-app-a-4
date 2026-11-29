@@ -31,9 +31,7 @@ const getUserCart = async (queryString?: string) => {
 
 const deleteUserCartItem = async (cartId: string, mealId: string) => {
     const response = await httpClient.delete(`${env.NEXT_PUBLIC_BACKEND_URL}/api/cart/${cartId}`, {
-        data: {
-            meal_id: mealId,
-        }
+        meal_id: mealId,
     });
 
     return response;
