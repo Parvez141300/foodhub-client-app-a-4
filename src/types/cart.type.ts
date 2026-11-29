@@ -10,7 +10,7 @@ export interface ICart {
   created_at: Date;
   updated_at: Date;
 
-  cartItems?: ICartItem[];
+  cartItems?: ICartItemWithMeal[];
   orders?: IOrder[];
 }
 

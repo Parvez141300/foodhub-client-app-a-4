@@ -9,13 +9,12 @@ export const createCartWithCartItem = async ({ userId, mealId, quantity }: { use
     return result;
 }
 
-export const deleteUserCartItem = async (cartId: string, userId: string, mealId: string) => {
-    const result = await cartService.deleteUserCartItem(cartId, userId, mealId);
-    updateTag("user-cart");
+export const deleteUserCartItem = async (cartId: string, mealId: string) => {
+    const result = await cartService.deleteUserCartItem(cartId, mealId);
     return result;
 }
 
-export const getUserCart = async (userId: string) => {
-    const result = await cartService.getUserCart();
+export const getUserCart = async (queryString?: string) => {
+    const result = await cartService.getUserCart(queryString);
     return result;
 }

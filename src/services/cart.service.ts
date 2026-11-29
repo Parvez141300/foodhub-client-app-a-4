@@ -29,18 +29,14 @@ const getUserCart = async (queryString?: string) => {
     return response;
 }
 
-const deleteUserCartItem = async (cartId: string, userId: string, mealId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/cart/${cartId}`, {
-        method: "DELETE",
-        headers: {
-            "Content-type": "application/json",
-            Cookie: cookieStore.toString(),
-        },
-        body: JSON.stringify({ user_id: userId, meal_id: mealId })
+const deleteUserCartItem = async (cartId: string, mealId: string) => {
+    const response = await httpClient.delete(`${env.NEXT_PUBLIC_BACKEND_URL}/api/cart/${cartId}`, {
+        data: {
+            meal_id: mealId,
+        }
     });
-    const res = await result.json();
-    return res;
+
+    return response;
 }
 
 export const cartService = {

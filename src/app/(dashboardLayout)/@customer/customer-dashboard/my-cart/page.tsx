@@ -1,26 +1,30 @@
-import LoadingSpinner from "@/components/global/LoadingSpinner";
-import CartTable from "@/components/modules/dashboard/Cart/CartTable";
-import { cartService } from "@/services/cart.service";
-import React, { Suspense } from "react";
+// src/app/(dashboardLayout)/@customer/customer-dashboard/my-cart/page.tsx
+import { getUserCart } from "@/actions/cart.action";
+import ManageCartTable from "@/components/modules/dashboard/ManageCartTable/ManageCartTable";
+import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 
-const CartPage = async () => {
-  const cartData = await cartService.getUserCart();
-  console.log("cart data", cartData);
+const CartPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) => {
+  const queryParamsObject = await searchParams;
+
+  const queryString = Object.keys(queryParamsObject)
+    .map((key) => `${key}=${queryParamsObject[key]}`)
+    .join("&");
+
+  const queryClient = new QueryClient();
+
+  await queryClient.query({
+    queryKey: ["user-cart", queryString],
+    queryFn: () => getUserCart(queryString),
+  });
+
   return (
-    <div className="space-y-5">
-      <h3 className="text-xl font-semibold">My Cart</h3>
-      <Suspense fallback={<LoadingSpinner />}>
-        <div>
-          {cartData?.data?.cartItems?.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Your cart is empty
-            </div>
-          ) : (
-            <CartTable cartData={cartData.data} />
-          )}
-        </div>
-      </Suspense>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <ManageCartTable queryString={queryString} />
+    </HydrationBoundary>
   );
 };
 
