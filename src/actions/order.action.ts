@@ -13,8 +13,8 @@ export const createUserOrder = async (payload: any) => {
     return result;
 }
 
-export const getUserOrders = async (userId: string) => {
-    const result = await orderServices.getUserOrders(userId);
+export const getUserOrders = async (queryString?: string) => {
+    const result = await orderServices.getUserOrders();
     return result;
 }
 

@@ -1,6 +1,9 @@
 import { env } from "@/env"
 import { cookies } from "next/headers";
 import { userServices } from "./user.service";
+import { httpClient } from "@/lib/http/httpClient";
+import { IPaginatedData } from "@/types/pagination.type";
+import { IOrder } from "@/types/order.type";
 
 const BACKEND_URL = env.BACKEND_URL;
 
@@ -68,20 +71,10 @@ const createUserOrder = async (payload: any) => {
     return res;
 }
 
-const getUserOrders = async (userId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/customer/orders?user_id=${userId}`, {
-        next: {
-            tags: ['user-orders']
-        },
-        headers: {
-            "Content-Type": "application/json",
-            Cookie: cookieStore.toString(),
-        }
-    });
-    const res = await result.json();
+const getUserOrders = async (queryString?: string) => {
+    const response = await httpClient.get<IPaginatedData<IOrder>>(`${BACKEND_URL}/api/customer/orders?${queryString}`);
 
-    return res;
+    return response;
 }
 
 const updateUserPendingOrderStatus = async (orderId: string, orderStatus: string) => {
