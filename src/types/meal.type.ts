@@ -2,7 +2,7 @@ import { IUser } from "./auth";
 import { ICartItem } from "./cart.type";
 import { ICategory } from "./category.type";
 import { ICuisine } from "./cuisine.type";
-import { IDietery } from "./dietery.type";
+import { IDietery } from "./dietary.type";
 import { IOrderItem } from "./order.type";
 import { IReview } from "./review.type";
 import { IWishlistItemWithMeal } from "./wishlist.type";

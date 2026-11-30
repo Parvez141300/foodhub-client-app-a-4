@@ -1,7 +1,7 @@
 import { IUser } from "./auth";
 import { IMeal } from "./meal.type";
 
-export interface IDietery {
+export interface IDietary {
   id: string;
   name: string;
   creator_id: string;

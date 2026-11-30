@@ -1,53 +1,35 @@
 import { env } from "@/env";
-import { cookies } from "next/headers";
+import { httpClient } from "@/lib/http/httpClient";
+import { ICuisine } from "@/types/cuisine.type";
+import { IPaginatedData } from "@/types/pagination.type";
 
-const BACKEND_URL = env.BACKEND_URL;
+const BACKEND_URL = env.NEXT_PUBLIC_BACKEND_URL;
 
-const getAllCuisine = async () => {
-    try {
-        const result = await fetch(`${BACKEND_URL}/api/admin/cuisines`, {
-            next: {
-                tags: ["cuisines"]
-            }
-        });
-        const categories = await result.json();
-        return categories;
-    } catch (error: any) {
-        console.log(error.message);
-        return { data: null }
-    }
+const getAllCuisine = async (queryString?: string) => {
+    const qs = queryString?.trim();
+    const url = `${BACKEND_URL}/api/admin/cuisines${qs ? `?${qs}` : ""}`;
+    return await httpClient.get<IPaginatedData<ICuisine[]>>(url);
 }
 
-const createCuisine = async (cuisineName: string, creatorId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/admin/cuisines`, {
-        method: "POST",
-        headers: {
-            'Content-Type': 'application/json',
-            Cookie: cookieStore.toString()
-        },
-        body: JSON.stringify({ name: cuisineName, creator_id: creatorId })
+const createCuisine = async (cuisineName: string) => {
+    return await httpClient.post(`${BACKEND_URL}/api/admin/cuisines`, {
+        name: cuisineName,
     });
+}
 
-    const res = result.json();
-    return res;
+const updateCuisine = async (cuisineId: string, cuisineName: string) => {
+    return await httpClient.patch(`${BACKEND_URL}/api/admin/cuisines/${cuisineId}`, {
+        name: cuisineName,
+    });
 }
 
 const deleteCuisine = async (cuisineId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/admin/cuisines/${cuisineId}`, {
-        method: "DELETE",
-        headers: {
-            'Content-Type': 'application/json',
-            Cookie: cookieStore.toString()
-        },
-    });
-    const res = result.json();
-    return res;
+    return await httpClient.delete(`${BACKEND_URL}/api/admin/cuisines/${cuisineId}`);
 }
 
 export const cuisineService = {
     getAllCuisine,
     createCuisine,
+    updateCuisine,
     deleteCuisine,
 }

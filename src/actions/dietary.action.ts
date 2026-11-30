@@ -1,19 +1,19 @@
 'use server';
 
 import { dietaryService } from "@/services/dietary.service";
-import { userServices } from "@/services/user.service";
-import { updateTag } from "next/cache";
 
-export const createDietary = async (dieteryName: string) => {
-    const userData = await userServices.getSession();
-    const creatorId = userData?.user?.id;
-    const res = await dietaryService.createDietary(dieteryName, creatorId);
-    updateTag("dietaries");
-    return res;
+export const getAllDietary = async (queryString?: string) => {
+    return await dietaryService.getAllDietary(queryString);
+}
+
+export const createDietary = async (dietaryName: string) => {
+    return await dietaryService.createDietary(dietaryName);
+}
+
+export const updateDietary = async (dietaryId: string, dietaryName: string) => {
+    return await dietaryService.updateDietary(dietaryId, dietaryName);
 }
 
 export const deleteDietary = async (dietaryId: string) => {
-    const res = await dietaryService.deleteDietary(dietaryId);
-    updateTag("dietaries");
-    return res;
+    return await dietaryService.deleteDietary(dietaryId);
 }

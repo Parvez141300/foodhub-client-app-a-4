@@ -1,6 +1,6 @@
 import { ICategory } from "./category.type";
 import { ICuisine } from "./cuisine.type";
-import { IDietery } from "./dietery.type";
+import { IDietery } from "./dietary.type";
 import { IMeal } from "./meal.type";
 
 export interface IWishlist {

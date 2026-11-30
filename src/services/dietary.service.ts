@@ -1,53 +1,35 @@
 import { env } from "@/env";
-import { cookies } from "next/headers";
+import { httpClient } from "@/lib/http/httpClient";
+import { IDietary } from "@/types/dietary.type";
+import { IPaginatedData } from "@/types/pagination.type";
 
-const BACKEND_URL = env.BACKEND_URL;
+const BACKEND_URL = env.NEXT_PUBLIC_BACKEND_URL;
 
-const getAllDietary = async () => {
-    try {
-        const result = await fetch(`${BACKEND_URL}/api/admin/dietaries`, {
-            next: {
-                tags: ["dietaries"]
-            }
-        });
-        const dietaries = await result.json();
-        return dietaries;
-    } catch (error: any) {
-        console.log(error.message);
-        return { data: null }
-    }
+const getAllDietary = async (queryString?: string) => {
+    const qs = queryString?.trim();
+    const url = `${BACKEND_URL}/api/admin/dietaries${qs ? `?${qs}` : ""}`;
+    return await httpClient.get<IPaginatedData<IDietary[]>>(url);
 }
 
-const createDietary = async (dietaryName: string, creatorId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/admin/dietaries`, {
-        method: "POST",
-        headers: {
-            'Content-Type': 'application/json',
-            Cookie: cookieStore.toString()
-        },
-        body: JSON.stringify({ name: dietaryName, creator_id: creatorId })
+const createDietary = async (dietaryName: string) => {
+    return await httpClient.post(`${BACKEND_URL}/api/admin/dietaries`, {
+        name: dietaryName,
     });
+}
 
-    const res = result.json();
-    return res;
+const updateDietary = async (dietaryId: string, dietaryName: string) => {
+    return await httpClient.patch(`${BACKEND_URL}/api/admin/dietaries/${dietaryId}`, {
+        name: dietaryName,
+    });
 }
 
 const deleteDietary = async (dietaryId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/admin/dietaries/${dietaryId}`, {
-        method: "DELETE",
-        headers: {
-            'Content-Type': 'application/json',
-            Cookie: cookieStore.toString()
-        },
-    });
-    const res = result.json();
-    return res;
+    return await httpClient.delete(`${BACKEND_URL}/api/admin/dietaries/${dietaryId}`);
 }
 
 export const dietaryService = {
     getAllDietary,
     createDietary,
+    updateDietary,
     deleteDietary,
 }
