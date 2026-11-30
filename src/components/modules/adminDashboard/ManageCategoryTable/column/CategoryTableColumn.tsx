@@ -2,6 +2,7 @@
 "use client";
 
 import { DataTableFeatures } from "@/components/global/tables/TanStackDataTable/data-table-features";
+import { Badge } from "@/components/ui/badge";
 import { ICategory } from "@/types/category.type";
 import { ColumnDef, createColumnHelper } from "@tanstack/react-table";
 
@@ -40,11 +41,7 @@ export const categoryTableColumn: ColumnDef<
     cell: ({ row }) => {
       const role = row.original.creator?.role;
       if (!role) return "-";
-      return (
-        <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700">
-          {role}
-        </span>
-      );
+      return <Badge>{role}</Badge>;
     },
   }),
 
@@ -61,6 +58,17 @@ export const categoryTableColumn: ColumnDef<
     header: "Created At",
     cell: ({ row }) =>
       new Date(row.original.created_at).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }),
+  }),
+  // ৬. Updated At
+  columnHelper.accessor((row) => row.updated_at, {
+    id: "udpated_at",
+    header: "Updated At",
+    cell: ({ row }) =>
+      new Date(row.original.updated_at).toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "short",
         year: "numeric",

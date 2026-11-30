@@ -20,6 +20,6 @@ export const createCategory = async (categoryName: string) => {
 
 export const deleteCategory = async (categoryId: string) => {
     const res = await categoryService.deleteCategory(categoryId);
-    updateTag("categories");
+    
     return res;
 }

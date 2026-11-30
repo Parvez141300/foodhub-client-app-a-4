@@ -28,16 +28,10 @@ const createCategory = async (categoryName: string, creatorId: string) => {
 }
 
 const deleteCategory = async (categoryId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/admin/categories/${categoryId}`, {
-        method: "DELETE",
-        headers: {
-            'Content-Type': 'application/json',
-            Cookie: cookieStore.toString()
-        },
-    });
-    const res = result.json();
-    return res;
+
+    const result = await httpClient.delete(`${BACKEND_URL}/api/admin/categories/${categoryId}`);
+
+    return result;
 }
 
 export const categoryService = {
