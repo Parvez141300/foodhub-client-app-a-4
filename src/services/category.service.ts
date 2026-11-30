@@ -1,21 +1,17 @@
 import { env } from "@/env";
+import { httpClient } from "@/lib/http/httpClient";
+import { ICategory } from "@/types/category.type";
+import { IPaginatedData } from "@/types/pagination.type";
 import { cookies } from "next/headers";
 
-const BACKEND_URL = env.BACKEND_URL;
-const getAllCategory = async () => {
-    try {
-        const result = await fetch(`${BACKEND_URL}/api/admin/categories`, {
-            next: {
-                tags: ["categories"]
-            }
-        });
-        const categories = await result.json();
-        return categories;
-    } catch (error: any) {
-        console.log(error.message);
-        return { data: null }
-    }
+const BACKEND_URL = env.NEXT_PUBLIC_BACKEND_URL;
+
+const getAllCategory = async (queryString?: string) => {
+    const result = await httpClient.get<IPaginatedData<ICategory[]>>(`${BACKEND_URL}/api/admin/categories?${queryString}`);
+
+    return result;
 }
+
 const createCategory = async (categoryName: string, creatorId: string) => {
     const cookieStore = await cookies();
     const result = await fetch(`${BACKEND_URL}/api/admin/categories`, {
