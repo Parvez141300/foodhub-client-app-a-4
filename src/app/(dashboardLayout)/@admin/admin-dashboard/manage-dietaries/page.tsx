@@ -1,22 +1,41 @@
-import LoadingSpinner from "@/components/global/LoadingSpinner";
-import CreateDietaryInputField from "@/components/modules/dashboard/MangeDietary/CreateDietaryInputField";
-import { DietaryTable } from "@/components/modules/dashboard/MangeDietary/DietaryTable";
-import { dietaryService } from "@/services/dietary.service";
+// src/app/(dashboard)/dashboard/dietaries/page.tsx
+import { getAllDietary } from "@/actions/dietary.action";
+import ManageDietaryTable from "@/components/modules/adminDashboard/ManageDietaryTable/ManageDietaryTable";
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+} from "@tanstack/react-query";
 
-import React, { Suspense } from "react";
+const ManageDietaryPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) => {
+  const queryParamsObject = await searchParams;
 
-const ManageDieteries = async () => {
-  const dietaries = await dietaryService.getAllDietary();
+  const queryString = new URLSearchParams(
+    Object.entries(queryParamsObject).reduce<Record<string, string>>(
+      (acc, [key, value]) => {
+        if (typeof value === "string") acc[key] = value;
+        return acc;
+      },
+      {},
+    ),
+  ).toString();
+
+  const queryClient = new QueryClient();
+
+  await queryClient.prefetchQuery({
+    queryKey: ["dietaries", queryString],
+    queryFn: () => getAllDietary(queryString),
+  });
+
   return (
-    <div className="space-y-5">
-      <h3 className="text-xl">Create Dietery</h3>
-      <CreateDietaryInputField />
-      <h3 className="text-xl">Manage Dietery</h3>
-      <Suspense fallback={<LoadingSpinner />}>
-        <DietaryTable dietaries={dietaries} />
-      </Suspense>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <ManageDietaryTable queryString={queryString} />
+    </HydrationBoundary>
   );
 };
 
-export default ManageDieteries;
+export default ManageDietaryPage;
