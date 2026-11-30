@@ -4,7 +4,11 @@ import ManageCategoryTable from "@/components/modules/adminDashboard/ManageCateg
 import { CategoryTable } from "@/components/modules/dashboard/MangeCategory/CategoryTable";
 import CreateCategoryInputField from "@/components/modules/dashboard/MangeCategory/CreateCategoryInputField";
 import { categoryService } from "@/services/category.service";
-import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+} from "@tanstack/react-query";
 import React, { Suspense } from "react";
 
 const MangeCategoriesPage = async ({
@@ -31,17 +35,9 @@ const MangeCategoriesPage = async ({
     queryFn: () => getAllCategory(queryString),
   });
   return (
-    <div className="space-y-5">
-      <h3 className="text-xl">Create Category</h3>
-      <CreateCategoryInputField />
-      {/* <h3 className="text-xl">Manage Categories</h3>
-      <Suspense fallback={<LoadingSpinner />}>
-        <CategoryTable categories={categories} />
-      </Suspense> */}
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <ManageCategoryTable queryString={queryString} />
-      </HydrationBoundary>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <ManageCategoryTable queryString={queryString} />
+    </HydrationBoundary>
   );
 };
 

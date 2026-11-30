@@ -13,19 +13,12 @@ const getAllCategory = async (queryString?: string) => {
     return result;
 }
 
-const createCategory = async (categoryName: string, creatorId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/admin/categories`, {
-        method: "POST",
-        headers: {
-            'Content-Type': 'application/json',
-            Cookie: cookieStore.toString()
-        },
-        body: JSON.stringify({ name: categoryName, creator_id: creatorId })
+const createCategory = async (categoryName: string) => {
+    const result = await httpClient.post(`${BACKEND_URL}/api/admin/categories`, {
+        name: categoryName,
     });
 
-    const res = result.json();
-    return res;
+    return result;
 }
 
 const updateCategory = async (categoryId: string, categoryName: string) => {

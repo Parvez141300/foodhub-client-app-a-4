@@ -10,9 +10,7 @@ export const getAllCategory = async (queryString?: string) => {
 }
 
 export const createCategory = async (categoryName: string) => {
-    const userData = await userServices.getSession();
-    const creatorId = userData?.user?.id;
-    const res = await categoryService.createCategory(categoryName, creatorId);
+    const res = await categoryService.createCategory(categoryName);
     return res;
 }
 

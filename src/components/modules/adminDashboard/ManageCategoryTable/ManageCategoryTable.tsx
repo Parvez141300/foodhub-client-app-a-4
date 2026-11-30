@@ -11,6 +11,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { categoryTableColumn } from "./column/CategoryTableColumn";
 import EditCategoryDialog from "./EditCategoryDialog";
+import CreateCategoryDialog from "./CreateCategoryDialog";
 
 const ManageCategoryTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -59,6 +60,11 @@ const ManageCategoryTable = ({ queryString }: { queryString: string }) => {
             onChange: handleSearchChange,
             placeholder: "Search by category name...",
           },
+          actions: (
+            <>
+              <CreateCategoryDialog />
+            </>
+          ),
           onClearFilters: () => clearFilterKeys(["search", "page", "limit"]),
         }}
         actions={{
