@@ -1,3 +1,4 @@
+
 import { env } from "@/env";
 import { httpClient } from "@/lib/http/httpClient";
 import { ICategory } from "@/types/category.type";
@@ -27,6 +28,14 @@ const createCategory = async (categoryName: string, creatorId: string) => {
     return res;
 }
 
+const updateCategory = async (categoryId: string, categoryName: string) => {
+    const result = await httpClient.patch(`${BACKEND_URL}/api/admin/categories/${categoryId}`, {
+        name: categoryName,
+    });
+
+    return result;
+}
+
 const deleteCategory = async (categoryId: string) => {
 
     const result = await httpClient.delete(`${BACKEND_URL}/api/admin/categories/${categoryId}`);
@@ -37,5 +46,6 @@ const deleteCategory = async (categoryId: string) => {
 export const categoryService = {
     getAllCategory,
     createCategory,
+    updateCategory,
     deleteCategory,
 }
