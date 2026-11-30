@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { categoryTableColumn } from "./column/CategoryTableColumn";
 import EditCategoryDialog from "./EditCategoryDialog";
 import CreateCategoryDialog from "./CreateCategoryDialog";
+import SortOrderFilter from "./filters/SortOrderFilter";
 
 const ManageCategoryTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -60,12 +61,17 @@ const ManageCategoryTable = ({ queryString }: { queryString: string }) => {
             onChange: handleSearchChange,
             placeholder: "Search by category name...",
           },
+          filters: (
+            <>
+              <SortOrderFilter />
+            </>
+          ),
           actions: (
             <>
               <CreateCategoryDialog />
             </>
           ),
-          onClearFilters: () => clearFilterKeys(["search", "page", "limit"]),
+          onClearFilters: () => clearFilterKeys(["search", "page", "limit", "sort_order"]),
         }}
         actions={{
           onEdit: handleEdit,
