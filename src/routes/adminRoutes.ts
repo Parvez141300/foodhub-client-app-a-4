@@ -28,6 +28,14 @@ export const adminRoutes: Route[] = [
                 title: "Manage Dietaries",
                 url: "/admin-dashboard/manage-dietaries",
             },
+            {
+                title: "Create Meal",
+                url: "/provider-dashboard/create-meal",
+            },
+            {
+                title: "Manage Meal",
+                url: "/provider-dashboard/manage-meal",
+            },
         ]
     },
 ]

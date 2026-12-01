@@ -1,14 +1,15 @@
 import { IUser } from "./auth";
 import { ICart } from "./cart.type";
-import { OrderStatus, PaymentGateway, PaymentStatus } from "./enums";
+import { IDelivery } from "./delivery.type";
+import { Order_Status, Payment_Gateway, Payment_Status } from "./enums";
 import { IMeal } from "./meal.type";
+import { IRefund } from "./refund.type";
 
 export interface IOrder {
   id: string;
   user_id: string;
   cart_id?: string | null;
 
-  // Address
   name: string;
   phone: string;
   division: string;
@@ -18,12 +19,19 @@ export interface IOrder {
   street?: string | null;
   postal_code?: string | null;
 
-  order_status: OrderStatus;
-  total_price: number;
+  order_status: Order_Status;
 
-  // Payment
-  payment_gateway?: PaymentGateway | null;
-  payment_status: PaymentStatus;
+  subtotal: number;
+  discount_amount: number;
+  delivery_fee: number;
+  total_price: number;
+  platform_commission: number;
+  provider_earning: number;
+  is_payment_released: boolean;
+  coupon_code?: string | null;
+
+  payment_gateway?: Payment_Gateway | null;
+  payment_status: Payment_Status;
 
   transaction_id?: string | null;
   val_id?: string | null;
@@ -38,6 +46,8 @@ export interface IOrder {
   orderItems?: IOrderItem[];
   user?: IUser;
   cart?: ICart | null;
+  delivery?: IDelivery | null;
+  refunds?: IRefund[];
 }
 
 export interface IOrderItem {
@@ -45,7 +55,9 @@ export interface IOrderItem {
   order_id: string;
   meal_id: string;
   quantity: number;
+  price: number;
 
+  // Relations
   order?: IOrder;
   meal?: IMeal;
 }
