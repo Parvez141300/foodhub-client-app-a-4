@@ -9,6 +9,7 @@ import { userTableColumn } from "./column/UserTableColumn";
 import { IUser } from "@/types/auth";
 import { getAllUser } from "@/actions/user.action";
 import ViewUserDialog from "./ViewUserDialog";
+import EditUserStatusDialog from "./EditUserStatusDialog";
 
 const ManageUserTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -82,13 +83,13 @@ const ManageUserTable = ({ queryString }: { queryString: string }) => {
         }}
       />
 
-      {/* <EditUserDialog
+      <EditUserStatusDialog
         userData={editing}
         open={!!editing}
         onOpenChange={(open) => {
           if (!open) setEditing(null);
         }}
-      /> */}
+      />
 
       {/* <DeletePopUpDialog
         open={!!deleting}
