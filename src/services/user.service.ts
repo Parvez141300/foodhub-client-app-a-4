@@ -1,4 +1,7 @@
 import { env } from "@/env";
+import { httpClient } from "@/lib/http/httpClient";
+import { IUser } from "@/types/auth";
+import { IPaginatedData } from "@/types/pagination.type";
 import { cookies } from "next/headers";
 
 const AUTH_URL = env.AUTH_URL;
@@ -25,25 +28,10 @@ const getSession = async () => {
     }
 }
 
-const getAllUser = async (search?: string) => {
-    try {
-        const cookieStore = await cookies();
-        const result = await fetch(`${BACKEND_URL}/api/admin/users?search=${search || ''}`, {
-            next: {
-                tags: ["users"]
-            },
-            headers: {
-                "Content-Type": "application/json",
-                Cookie: cookieStore.toString(),
-            },
-        });
+const getAllUser = async (queryString?: string) => {
+    const response = await httpClient.get<IPaginatedData<IUser[]>>(`${BACKEND_URL}/api/users?${queryString}`);
 
-        const users = await result.json();
-        return users;
-    } catch (error: any) {
-        console.log(error.message);
-        return { data: null };
-    }
+    return response;
 }
 
 const updateUserStatus = async (userId: string, userStatus: string) => {

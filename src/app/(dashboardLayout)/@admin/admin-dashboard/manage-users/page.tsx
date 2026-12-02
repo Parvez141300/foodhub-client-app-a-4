@@ -1,18 +1,40 @@
-import LoadingSpinner from "@/components/global/LoadingSpinner";
-import { UsersTable } from "@/components/modules/dashboard/ManageUser/UsersTable";
+import { getAllUser } from "@/actions/user.action";
+import ManageUserTable from "@/components/modules/adminDashboard/ManageUserTable/ManageUserTable";
 import { userServices } from "@/services/user.service";
-import React, { Suspense } from "react";
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+} from "@tanstack/react-query";
 
-const ManageUsersPage = async () => {
-  const users = await userServices.getAllUser();
-  console.log(users);
+const ManageUsersPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) => {
+  const queryParamsObject = await searchParams;
+
+  const queryString = new URLSearchParams(
+    Object.entries(queryParamsObject).reduce<Record<string, string>>(
+      (acc, [key, value]) => {
+        if (typeof value === "string") acc[key] = value;
+        return acc;
+      },
+      {},
+    ),
+  ).toString();
+
+  const queryClient = new QueryClient();
+
+  await queryClient.query({
+    queryKey: ["users", queryString],
+    queryFn: () => getAllUser(queryString),
+  });
+
   return (
-    <div className="space-y-5">
-      <h1 className="text-xl">Manage Users</h1>
-      <Suspense fallback={<LoadingSpinner />}>
-        <UsersTable users={users} />
-      </Suspense>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <ManageUserTable queryString={queryString} />
+    </HydrationBoundary>
   );
 };
 
