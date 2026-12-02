@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { userTableColumn } from "./column/UserTableColumn";
 import { IUser } from "@/types/auth";
 import { getAllUser } from "@/actions/user.action";
+import ViewUserDialog from "./ViewUserDialog";
 
 const ManageUserTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -28,9 +29,11 @@ const ManageUserTable = ({ queryString }: { queryString: string }) => {
   const users = userResponse?.data;
   const paginationMeta = userResponse?.pagination;
 
+  const [viewing, setViewing] = useState<IUser | null>(null);
   const [editing, setEditing] = useState<IUser | null>(null);
   const [deleting, setDeleting] = useState<IUser | null>(null);
 
+  const handleView = (data: IUser) => setViewing(data);
   const handleEdit = (data: IUser) => setEditing(data);
   const handleDelete = (data: IUser) => setDeleting(data);
 
@@ -54,6 +57,7 @@ const ManageUserTable = ({ queryString }: { queryString: string }) => {
             clearFilterKeys(["search", "page", "limit", "role"]),
         }}
         actions={{
+          onView: handleView,
           onEdit: handleEdit,
           onDelete: handleDelete,
         }}
@@ -69,6 +73,13 @@ const ManageUserTable = ({ queryString }: { queryString: string }) => {
               }
             : undefined
         }
+      />
+      <ViewUserDialog
+        userData={viewing}
+        open={!!viewing}
+        onOpenChange={(open) => {
+          if (!open) setViewing(null);
+        }}
       />
 
       {/* <EditUserDialog
