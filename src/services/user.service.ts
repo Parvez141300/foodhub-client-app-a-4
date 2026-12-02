@@ -59,10 +59,17 @@ const getProviderWithMeal = async (providerId: string) => {
     return res;
 }
 
+const deleteUser = async (userId: string) => {
+    const response = httpClient.delete(`${BACKEND_URL}/api/users/${userId}`);
+
+    return response;
+}
+
 export const userServices = {
     getSession,
     getAllUser,
     updateUserStatus,
     getAllProvider,
     getProviderWithMeal,
+    deleteUser,
 } 
