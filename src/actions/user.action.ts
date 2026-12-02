@@ -18,3 +18,9 @@ export const updateUserStatus = async (userId: string, userStatus: string) => {
     
     return result;
 }
+
+export const deleteUser = async (userId: string) => {
+    const result = await userServices.deleteUser(userId);
+
+    return result;
+}

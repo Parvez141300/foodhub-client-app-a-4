@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { userTableColumn } from "./column/UserTableColumn";
 import { IUser } from "@/types/auth";
-import { getAllUser } from "@/actions/user.action";
+import { deleteUser, getAllUser } from "@/actions/user.action";
 import ViewUserDialog from "./ViewUserDialog";
 import EditUserStatusDialog from "./EditUserStatusDialog";
 
@@ -91,18 +91,18 @@ const ManageUserTable = ({ queryString }: { queryString: string }) => {
         }}
       />
 
-      {/* <DeletePopUpDialog
+      <DeletePopUpDialog
         open={!!deleting}
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
         title="Delete User"
         itemName={`"${deleting?.name}" user`}
-        deleteAction={() => userServices.deleteUser(deleting?.id as string)}
+        deleteAction={() => deleteUser(deleting?.id as string)}
         queryKey={["users"]}
         successMessage="User deleted successfully"
         errorMessage="Failed to delete user"
-      /> */}
+      />
     </>
   );
 };
