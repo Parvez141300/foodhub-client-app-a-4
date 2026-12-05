@@ -15,6 +15,7 @@ import CuisineFilter from "./filters/CuisineFilter";
 import OfficialFilter from "./filters/OfficialFilter";
 import DietaryFilter from "./filters/DietaryFilter";
 import SortOrderFilter from "./filters/SortOrderFilter";
+import PriceRangeFilter from "./filters/PriceRangeFilter";
 
 const ManageMealTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -65,6 +66,7 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
               <FeaturedFilter />
               <OfficialFilter />
               <SortOrderFilter />
+              <PriceRangeFilter />
             </>
           ),
           actions: <>{/* <CreateMealDialog /> */}</>,
