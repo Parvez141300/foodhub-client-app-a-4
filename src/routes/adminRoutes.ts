@@ -30,11 +30,11 @@ export const adminRoutes: Route[] = [
             },
             {
                 title: "Create Meal",
-                url: "/provider-dashboard/create-meal",
+                url: "/admin-dashboard/create-meal",
             },
             {
                 title: "Manage Meal",
-                url: "/provider-dashboard/manage-meal",
+                url: "/admin-dashboard/manage-meal",
             },
         ]
     },
