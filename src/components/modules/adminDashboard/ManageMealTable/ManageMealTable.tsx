@@ -11,6 +11,7 @@ import { deleteUserMeal, getAllOrQueryUserMeal } from "@/actions/meal.action";
 import AvailabilityFilter from "./filters/AvailabilityFilter";
 import FeaturedFilter from "./filters/FeaturedFilter";
 import CategoryFilter from "./filters/CategoryFilter";
+import CuisineFilter from "./filters/CuisineFilter";
 
 const ManageMealTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -55,6 +56,7 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
           filters: (
             <>
               <CategoryFilter />
+              <CuisineFilter />
               <AvailabilityFilter />
               <FeaturedFilter />
               {/* <SortOrderFilter /> */}
