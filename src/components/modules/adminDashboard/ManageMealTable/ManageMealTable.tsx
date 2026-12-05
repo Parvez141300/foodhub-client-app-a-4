@@ -12,6 +12,9 @@ import AvailabilityFilter from "./filters/AvailabilityFilter";
 import FeaturedFilter from "./filters/FeaturedFilter";
 import CategoryFilter from "./filters/CategoryFilter";
 import CuisineFilter from "./filters/CuisineFilter";
+import OfficialFilter from "./filters/OfficialFilter";
+import DietaryFilter from "./filters/DietaryFilter";
+import SortOrderFilter from "./filters/SortOrderFilter";
 
 const ManageMealTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -57,9 +60,11 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
             <>
               <CategoryFilter />
               <CuisineFilter />
+              <DietaryFilter />
               <AvailabilityFilter />
               <FeaturedFilter />
-              {/* <SortOrderFilter /> */}
+              <OfficialFilter />
+              <SortOrderFilter />
             </>
           ),
           actions: <>{/* <CreateMealDialog /> */}</>,

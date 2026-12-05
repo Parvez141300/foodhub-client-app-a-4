@@ -50,7 +50,7 @@ const FeaturedFilter = () => {
           <SelectValue placeholder="Featured" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL_SORT}>All Meals</SelectItem>
+          <SelectItem value={ALL_SORT}>Is Featured</SelectItem>
           {featuredOptions.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}

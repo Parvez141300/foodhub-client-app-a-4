@@ -24,7 +24,7 @@ const CuisineFilter = () => {
 
   const { data: cuisineResponse } = useQuery({
     queryKey: ["cuisines", "filter-options"],
-    queryFn: () => getAllCuisine("?limit=100"),
+    queryFn: () => getAllCuisine("limit=100"),
   });
 
   const cuisines = cuisineResponse?.data ?? [];

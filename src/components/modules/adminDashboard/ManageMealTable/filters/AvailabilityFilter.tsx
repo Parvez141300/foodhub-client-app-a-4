@@ -54,7 +54,7 @@ const AvailabilityFilter = () => {
           <SelectValue placeholder="Availability" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL_SORT}>All Meals</SelectItem>
+          <SelectItem value={ALL_SORT}>Availablity</SelectItem>
           {availabilityOptions.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
