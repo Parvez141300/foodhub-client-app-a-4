@@ -15,6 +15,12 @@ export const getAllOrQueryMeal = async (params?: Record<string, any>) => {
     }
 }
 
+export const getAllOrQueryUserMeal = async (queryString: string) => {
+    const result  = await mealService.getAllOrQueryUserMeal(queryString);
+
+    return result;
+}
+
 export const createMeal = async (payload: Record<string, any>) => {
     const result = await mealService.createMeal(payload);
     return result;
