@@ -9,6 +9,7 @@ import React, { useState } from "react";
 import { mealTableColumn } from "./column/MealTableColumn";
 import { deleteUserMeal, getAllOrQueryUserMeal } from "@/actions/meal.action";
 import AvailabilityFilter from "./filters/AvailabilityFilter";
+import FeaturedFilter from "./filters/FeaturedFilter";
 
 const ManageMealTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -52,15 +53,12 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
           },
           filters: (
             <>
-              {/* <SortOrderFilter /> */}
               <AvailabilityFilter />
+              <FeaturedFilter />
+              {/* <SortOrderFilter /> */}
             </>
           ),
-          actions: (
-            <>
-              {/* <CreateMealDialog /> */}
-            </>
-          ),
+          actions: <>{/* <CreateMealDialog /> */}</>,
           onClearFilters: () =>
             clearFilterKeys([
               "search",
