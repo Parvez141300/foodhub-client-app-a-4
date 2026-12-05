@@ -1,0 +1,116 @@
+"use client";
+
+import TanStackDataTable from "@/components/global/tables/TanStackDataTable/TanStackDataTable";
+import DeletePopUpDialog from "@/components/global/tables/TanStackDataTable/DeletePopUpDialog";
+import { useTableQueryParams } from "@/hooks/useTableQueryParams";
+import { IMeal } from "@/types/meal.type";
+import { useQuery } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { mealTableColumn } from "./column/MealTableColumn";
+import { deleteUserMeal, getAllOrQueryUserMeal } from "@/actions/meal.action";
+
+const ManageMealTable = ({ queryString }: { queryString: string }) => {
+  const {
+    page,
+    limit,
+    handlePageChange,
+    handleLimitChange,
+    searchValue,
+    handleSearchChange,
+    clearFilterKeys,
+  } = useTableQueryParams();
+
+  const { data: mealResponse, isLoading } = useQuery({
+    queryKey: ["user-meals", queryString],
+    queryFn: () => getAllOrQueryUserMeal(queryString),
+  });
+
+  const meals = mealResponse?.data;
+  const paginationMeta = mealResponse?.pagination;
+
+  const [editing, setEditing] = useState<IMeal | null>(null);
+  const [deleting, setDeleting] = useState<IMeal | null>(null);
+
+  const handleEdit = (data: IMeal) => setEditing(data);
+  const handleDelete = (data: IMeal) => setDeleting(data);
+
+  return (
+    <>
+      <TanStackDataTable
+        title="My Meals"
+        description="Manage all your meals"
+        data={meals || []}
+        columns={mealTableColumn}
+        isLoading={isLoading}
+        emptyMessage="No meals found!"
+        toolbar={{
+          search: {
+            value: searchValue,
+            onChange: handleSearchChange,
+            placeholder: "Search by meal title...",
+          },
+          filters: (
+            <>
+              {/* <SortOrderFilter />
+              <AvailabilityFilter /> */}
+            </>
+          ),
+          actions: (
+            <>
+              {/* <CreateMealDialog /> */}
+            </>
+          ),
+          onClearFilters: () =>
+            clearFilterKeys([
+              "search",
+              "page",
+              "limit",
+              "sort_order",
+              "is_available",
+            ]),
+        }}
+        actions={{
+          onEdit: handleEdit,
+          onDelete: handleDelete,
+        }}
+        pagination={
+          paginationMeta
+            ? {
+                page,
+                limit,
+                total: paginationMeta.total,
+                totalPages: paginationMeta.totalPage,
+                onPageChange: handlePageChange,
+                onLimitChange: handleLimitChange,
+              }
+            : undefined
+        }
+      />
+
+      {/* edit dialog */}
+      {/* <EditMealDialog
+        mealData={editing}
+        open={!!editing}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+      /> */}
+
+      {/* delete dialog */}
+      <DeletePopUpDialog
+        open={!!deleting}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        title="Delete Meal"
+        itemName={`"${deleting?.title}" meal`}
+        deleteAction={() => deleteUserMeal(deleting?.id as string)}
+        queryKey={["userMeals"]}
+        successMessage="Meal deleted successfully"
+        errorMessage="Failed to delete meal"
+      />
+    </>
+  );
+};
+
+export default ManageMealTable;

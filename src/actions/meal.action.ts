@@ -26,8 +26,8 @@ export const createMeal = async (payload: Record<string, any>) => {
     return result;
 }
 
-export const deleteMealById = async (mealId: string) => {
-    const result = await mealService.deleteMealById(mealId);
+export const deleteUserMeal = async (mealId: string) => {
+    const result = await mealService.deleteUserMeal(mealId);
     updateTag('provider-meals');
     return result;
 }

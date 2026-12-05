@@ -94,7 +94,7 @@ const createMeal = async (payload: Record<string, string>) => {
     return res;
 }
 
-const deleteMealById = async (mealId: string) => {
+const deleteUserMeal = async (mealId: string) => {
     const cookieStore = await cookies();
     const result = await fetch(`${BACKEND_URL}/api/provider/meals/${mealId}`, {
         method: "DELETE",
@@ -154,7 +154,7 @@ export const mealService = {
     getHomeMeals,
     createMeal,
     getAllOrQueryUserMeal,
-    deleteMealById,
+    deleteUserMeal,
     getMealById,
     updateMealById,
     getAllFeaturedMeals,
