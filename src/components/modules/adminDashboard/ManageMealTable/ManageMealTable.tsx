@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { mealTableColumn } from "./column/MealTableColumn";
 import { deleteUserMeal, getAllOrQueryUserMeal } from "@/actions/meal.action";
+import AvailabilityFilter from "./filters/AvailabilityFilter";
 
 const ManageMealTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -51,8 +52,8 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
           },
           filters: (
             <>
-              {/* <SortOrderFilter />
-              <AvailabilityFilter /> */}
+              {/* <SortOrderFilter /> */}
+              <AvailabilityFilter />
             </>
           ),
           actions: (
