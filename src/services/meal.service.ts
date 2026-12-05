@@ -1,6 +1,9 @@
 import { env } from "@/env";
 import { cookies } from "next/headers";
 import { userServices } from "./user.service";
+import { httpClient } from "@/lib/http/httpClient";
+import { IPaginatedData } from "@/types/pagination.type";
+import { IMeal } from "@/types/meal.type";
 
 interface GetMealsParams {
     is_featured?: boolean;
@@ -43,6 +46,12 @@ const getAllOrQueryMeal = async (params?: GetMealsParams, options?: MealSercieOp
     }
 }
 
+const getAllOrQueryUserMeal = async (queryString: string) => {
+    const result = await httpClient.get<IPaginatedData<IMeal[]>>(`${BACKEND_URL}/api/user/meals?${queryString}`);
+
+    return result;
+}
+
 const getHomeMeals = async (params?: GetMealsParams, options?: MealSercieOptions) => {
     try {
         const url = new URL(`${BACKEND_URL}/api/meals?`);
@@ -79,24 +88,6 @@ const createMeal = async (payload: Record<string, string>) => {
             cookie: cookieStore.toString(),
         },
         body: JSON.stringify(payload),
-    });
-
-    const res = await result.json();
-    return res;
-}
-
-const getMealsByProviderId = async () => {
-    const cookieStore = await cookies();
-    const session = await userServices.getSession();
-    const providerId = await session?.user?.id;
-    const result = await fetch(`${BACKEND_URL}/api/provider/meals/${providerId}`, {
-        headers: {
-            'Content-type': 'application/json',
-            cookie: cookieStore.toString(),
-        },
-        next: {
-            tags: ["provider-meals"]
-        }
     });
 
     const res = await result.json();
@@ -162,7 +153,7 @@ export const mealService = {
     getAllOrQueryMeal,
     getHomeMeals,
     createMeal,
-    getMealsByProviderId,
+    getAllOrQueryUserMeal,
     deleteMealById,
     getMealById,
     updateMealById,

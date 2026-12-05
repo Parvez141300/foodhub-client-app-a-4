@@ -3,6 +3,18 @@
 import { mealService } from "@/services/meal.service"
 import { updateTag } from "next/cache";
 
+
+export const getAllOrQueryMeal = async (params?: Record<string, any>) => {
+    try {
+        console.log("Server action called with params:", params);
+        const result = await mealService.getAllOrQueryMeal(params);
+        return result;
+    } catch (error) {
+        console.error("Error in getAllOrQueryMeal:", error);
+        return { data: null, error: "Failed to fetch meals" };
+    }
+}
+
 export const createMeal = async (payload: Record<string, any>) => {
     const result = await mealService.createMeal(payload);
     return result;
@@ -18,17 +30,6 @@ export const updateMealById = async (mealId: string, payload: Record<string, any
     const result = await mealService.updateMealById(mealId, payload);
     updateTag('provider-meals');
     return result;
-}
-
-export const getAllOrQueryMeal = async (params?: Record<string, any>) => {
-    try {
-        console.log("Server action called with params:", params);
-        const result = await mealService.getAllOrQueryMeal(params);
-        return result;
-    } catch (error) {
-        console.error("Error in getAllOrQueryMeal:", error);
-        return { data: null, error: "Failed to fetch meals" };
-    }
 }
 
 export const getMealById = async (mealId: string) => {
