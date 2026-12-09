@@ -1,6 +1,7 @@
 "use server";
 
 import { mealService } from "@/services/meal.service"
+import { IMeal } from "@/types/meal.type";
 import { updateTag } from "next/cache";
 
 

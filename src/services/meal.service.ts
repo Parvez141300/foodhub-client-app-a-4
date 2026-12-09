@@ -79,19 +79,10 @@ const getHomeMeals = async (params?: GetMealsParams, options?: MealSercieOptions
     }
 }
 
-const createMeal = async (payload: Record<string, string>) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/provider/meals`, {
-        method: "POST",
-        headers: {
-            'Content-type': 'application/json',
-            cookie: cookieStore.toString(),
-        },
-        body: JSON.stringify(payload),
-    });
+const createMeal = async (payload: Record<string, any>) => {
+    const result = await httpClient.post(`${BACKEND_URL}/api/user/meals`, payload);
 
-    const res = await result.json();
-    return res;
+    return result;
 }
 
 const deleteUserMeal = async (mealId: string) => {
