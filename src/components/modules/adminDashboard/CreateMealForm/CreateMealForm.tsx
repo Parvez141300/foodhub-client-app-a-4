@@ -3,8 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "@tanstack/react-form";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMutation } from "@tanstack/react-query"; // 🆕
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2, Save, Plus, X, Sparkles } from "lucide-react";
@@ -35,14 +34,29 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 
-import FileUploadInputField from "@/components/file-upload-special-1";
 import { imageUploadToCloudinary } from "@/lib/image-upload";
 import { getAllCategory } from "@/actions/category.action";
 import { getAllCuisine } from "@/actions/cuisine.action";
 import { getAllDietary } from "@/actions/dietary.action";
 import { createMeal } from "@/actions/meal.action";
 
-import { DefaultEditor } from "react-simple-wysiwyg";
+// ✅ Manual toolbar components
+import {
+  Editor,
+  EditorProvider,
+  Toolbar,
+  BtnBold,
+  BtnItalic,
+  BtnUnderline,
+  BtnStrikeThrough,
+  BtnNumberedList,
+  BtnBulletList,
+  BtnLink,
+  BtnClearFormatting,
+  BtnUndo,
+  BtnRedo,
+  Separator as ToolbarSeparator,
+} from "react-simple-wysiwyg";
 import DOMPurify from "dompurify";
 
 // ---------- helpers ----------
@@ -63,7 +77,7 @@ const mealFormSchema = z.object({
     message: "Description must be at least 10 characters of visible text",
   }),
   category_id: z.string().min(1, "Please select a category"),
-  cuisine_id: z.string().min(1, "Please select a cuisine"),
+  cuisine_id: z.string().min(1, "Please select cuisine"),
   dietary_id: z.string().min(1, "Please select dietary"),
   price: z
     .string()
@@ -85,7 +99,7 @@ type MealFormValues = z.infer<typeof mealFormSchema>;
 const MAX_CAROUSEL = 5;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// Section helper — page-এ visual grouping
+// Section helper
 const Section = ({
   title,
   description,
@@ -104,6 +118,28 @@ const Section = ({
     </div>
     <FieldGroup>{children}</FieldGroup>
   </div>
+);
+
+// ✅ Heading button — execCommand দিয়ে formatBlock
+const HeadingButton = ({
+  level,
+  children,
+}: {
+  level: 1 | 2 | 3;
+  children: React.ReactNode;
+}) => (
+  <button
+    type="button"
+    title={`Heading ${level}`}
+    className="rsw-btn font-bold"
+    // onMouseDown — onClick হলে editor blur হয়ে selection হারাবে
+    onMouseDown={(e) => {
+      e.preventDefault();
+      document.execCommand("formatBlock", false, `<h${level}>`);
+    }}
+  >
+    {children}
+  </button>
 );
 
 // ---------- component ----------
@@ -132,7 +168,7 @@ const CreateMealForm = () => {
   const cuisines = cuisineData?.data ?? [];
   const dieteries = dietaryData?.data ?? [];
 
-  // 🆕 useMutation
+  // ---------- create mutation ----------
   const createMealMutation = useMutation({
     mutationFn: async ({
       value,
@@ -215,8 +251,8 @@ const CreateMealForm = () => {
     onSuccess: (result, _vars, ctx) => {
       if (result?.id) {
         toast.success("Meal created successfully", { id: ctx?.toastId });
-        queryClient.invalidateQueries({ queryKey: ["userMeals"] });
-        router.push("/dashboard/meals");
+        queryClient.invalidateQueries({ queryKey: ["user-meals"] });
+        // router.push("/dashboard/meals");
       } else {
         toast.error("Failed to create meal", { id: ctx?.toastId });
       }
@@ -266,6 +302,28 @@ const CreateMealForm = () => {
     },
   });
 
+  // ---------- thumbnail handlers ----------
+  const handleThumbnailChange = (file: File | null) => {
+    if (!file) {
+      setThumbnailFile(null);
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      toast.error(`"${file.name}" exceeds 5MB limit`);
+      return;
+    }
+    setThumbnailFile(file);
+  };
+
+  const removeThumbnail = () => {
+    setThumbnailFile(null);
+  };
+
+  // ---------- carousel handlers ----------
   const handleAddCarouselFiles = (files: FileList | null) => {
     if (!files) return;
     const incoming = Array.from(files);
@@ -362,7 +420,7 @@ const CreateMealForm = () => {
               }}
             </form.Field>
 
-            {/* Description */}
+            {/* Description — Manual toolbar + H1/H2/H3 */}
             <form.Field name="description">
               {(field) => {
                 const isInvalid =
@@ -371,28 +429,52 @@ const CreateMealForm = () => {
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={field.name}>Description *</FieldLabel>
 
-                    {/* ✅ Wrapper div – সব স্টাইল এখানেই */}
                     <div
                       className={`
-            rounded-md border overflow-hidden
-            [&_.rsw-toolbar]:border-b [&_.rsw-toolbar]:bg-muted/40
-            [&_.rsw-toolbar]:px-2 [&_.rsw-toolbar]:py-1
-            [&_.rsw-ce]:min-h-80 [&_.rsw-ce]:max-h-150
-            [&_.rsw-ce]:overflow-y-auto [&_.rsw-ce]:p-3 [&_.rsw-ce]:text-sm
-            [&_.rsw-ce_h1]:text-2xl [&_.rsw-ce_h1]:font-bold [&_.rsw-ce_h1]:my-3
-            [&_.rsw-ce_h2]:text-xl [&_.rsw-ce_h2]:font-bold [&_.rsw-ce_h2]:my-3
-            [&_.rsw-ce_h3]:text-lg [&_.rsw-ce_h3]:font-semibold [&_.rsw-ce_h3]:my-2
-            [&_.rsw-ce_ul]:list-disc [&_.rsw-ce_ul]:pl-6 [&_.rsw-ce_ul]:my-2
-            [&_.rsw-ce_ol]:list-decimal [&_.rsw-ce_ol]:pl-6 [&_.rsw-ce_ol]:my-2
-            [&_.rsw-ce_a]:text-primary [&_.rsw-ce_a]:underline
-            ${isInvalid ? "border-destructive" : "border-input"}
-          `}
+                        rounded-md border
+                        [&_.rsw-toolbar]:border-b [&_.rsw-toolbar]:bg-muted/40
+                        [&_.rsw-toolbar]:px-2 [&_.rsw-toolbar]:py-1
+                        [&_.rsw-toolbar]:flex-wrap [&_.rsw-toolbar]:gap-1
+                        [&_.rsw-ce]:rounded-b-md
+                        [&_.rsw-ce]:min-h-80 [&_.rsw-ce]:max-h-150
+                        [&_.rsw-ce]:overflow-y-auto [&_.rsw-ce]:p-3 [&_.rsw-ce]:text-sm
+                        [&_.rsw-ce_h1]:text-2xl [&_.rsw-ce_h1]:font-bold [&_.rsw-ce_h1]:my-3
+                        [&_.rsw-ce_h2]:text-xl [&_.rsw-ce_h2]:font-bold [&_.rsw-ce_h2]:my-3
+                        [&_.rsw-ce_h3]:text-lg [&_.rsw-ce_h3]:font-semibold [&_.rsw-ce_h3]:my-2
+                        [&_.rsw-ce_ul]:list-disc [&_.rsw-ce_ul]:pl-6 [&_.rsw-ce_ul]:my-2
+                        [&_.rsw-ce_ol]:list-decimal [&_.rsw-ce_ol]:pl-6 [&_.rsw-ce_ol]:my-2
+                        [&_.rsw-ce_a]:text-primary [&_.rsw-ce_a]:underline
+                        ${isInvalid ? "border-destructive" : "border-input"}
+                      `}
                     >
-                      <DefaultEditor
-                        value={field.state.value}
-                        onChange={(e) => field.handleChange(e.target.value)}
-                        onBlur={field.handleBlur}
-                      />
+                      <EditorProvider>
+                        <Editor
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          onBlur={field.handleBlur}
+                        >
+                          <Toolbar>
+                            <BtnUndo />
+                            <BtnRedo />
+                            <ToolbarSeparator />
+                            <BtnBold />
+                            <BtnItalic />
+                            <BtnUnderline />
+                            <BtnStrikeThrough />
+                            <ToolbarSeparator />
+                            <BtnNumberedList />
+                            <BtnBulletList />
+                            <ToolbarSeparator />
+                            <BtnLink />
+                            <BtnClearFormatting />
+                            <ToolbarSeparator />
+                            {/* ✅ Heading buttons — always visible */}
+                            <HeadingButton level={1}>H1</HeadingButton>
+                            <HeadingButton level={2}>H2</HeadingButton>
+                            <HeadingButton level={3}>H3</HeadingButton>
+                          </Toolbar>
+                        </Editor>
+                      </EditorProvider>
                     </div>
 
                     <p className="text-xs text-muted-foreground">
@@ -415,7 +497,6 @@ const CreateMealForm = () => {
             title="Classification"
             description="Help customers find this meal via category, cuisine and dietary"
           >
-            {/* Category */}
             <form.Field name="category_id">
               {(field) => {
                 const isInvalid =
@@ -447,7 +528,6 @@ const CreateMealForm = () => {
               }}
             </form.Field>
 
-            {/* Cuisine */}
             <form.Field name="cuisine_id">
               {(field) => {
                 const isInvalid =
@@ -479,7 +559,6 @@ const CreateMealForm = () => {
               }}
             </form.Field>
 
-            {/* Dietary */}
             <form.Field name="dietary_id">
               {(field) => {
                 const isInvalid =
@@ -517,7 +596,6 @@ const CreateMealForm = () => {
           {/* ================= 3. PRICING & STOCK ================= */}
           <Section title="Pricing & Stock">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Price */}
               <form.Field name="price">
                 {(field) => {
                   const isInvalid =
@@ -543,7 +621,6 @@ const CreateMealForm = () => {
                 }}
               </form.Field>
 
-              {/* Discount */}
               <form.Field name="discount_price">
                 {(field) => (
                   <Field>
@@ -567,7 +644,6 @@ const CreateMealForm = () => {
                 )}
               </form.Field>
 
-              {/* Stock */}
               <form.Field name="stock">
                 {(field) => {
                   const isInvalid =
@@ -593,7 +669,6 @@ const CreateMealForm = () => {
                 }}
               </form.Field>
 
-              {/* SKU */}
               <form.Field name="sku">
                 {(field) => (
                   <Field>
@@ -688,13 +763,39 @@ const CreateMealForm = () => {
               <p className="text-xs text-muted-foreground mb-2">
                 Main image shown in listings
               </p>
-              <FileUploadInputField
-                onImageChage={(files: File[]) =>
-                  setThumbnailFile(files[0] || null)
-                }
-                existingImage={undefined}
-                disabled={false}
-              />
+
+              <div className="flex flex-wrap gap-3">
+                {thumbnailFile ? (
+                  <div className="relative group">
+                    <img
+                      src={URL.createObjectURL(thumbnailFile)}
+                      alt={thumbnailFile.name}
+                      className="h-24 w-24 rounded-md border object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={removeThumbnail}
+                      className="absolute -top-2 -right-2 rounded-full bg-destructive p-0.5 text-white shadow opacity-0 transition-opacity group-hover:opacity-100"
+                      aria-label="Remove thumbnail"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex h-24 w-24 cursor-pointer items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/30 hover:border-primary">
+                    <Plus className="h-6 w-6 text-muted-foreground" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        handleThumbnailChange(e.target.files?.[0] || null);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
 
             <div>

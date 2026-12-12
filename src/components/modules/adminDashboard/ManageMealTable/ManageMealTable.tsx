@@ -77,6 +77,8 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
               "limit",
               "sort_order",
               "is_available",
+              "minPrice",
+              "maxPrice",
             ]),
         }}
         actions={{
