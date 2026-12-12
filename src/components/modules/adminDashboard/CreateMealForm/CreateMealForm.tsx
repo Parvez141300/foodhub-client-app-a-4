@@ -370,10 +370,23 @@ const CreateMealForm = () => {
                 return (
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={field.name}>Description *</FieldLabel>
+
+                    {/* ✅ Wrapper div – সব স্টাইল এখানেই */}
                     <div
-                      className={`rounded-md border ${
-                        isInvalid ? "border-destructive" : "border-input"
-                      } overflow-hidden`}
+                      className={`
+            rounded-md border overflow-hidden
+            [&_.rsw-toolbar]:border-b [&_.rsw-toolbar]:bg-muted/40
+            [&_.rsw-toolbar]:px-2 [&_.rsw-toolbar]:py-1
+            [&_.rsw-ce]:min-h-80 [&_.rsw-ce]:max-h-150
+            [&_.rsw-ce]:overflow-y-auto [&_.rsw-ce]:p-3 [&_.rsw-ce]:text-sm
+            [&_.rsw-ce_h1]:text-2xl [&_.rsw-ce_h1]:font-bold [&_.rsw-ce_h1]:my-3
+            [&_.rsw-ce_h2]:text-xl [&_.rsw-ce_h2]:font-bold [&_.rsw-ce_h2]:my-3
+            [&_.rsw-ce_h3]:text-lg [&_.rsw-ce_h3]:font-semibold [&_.rsw-ce_h3]:my-2
+            [&_.rsw-ce_ul]:list-disc [&_.rsw-ce_ul]:pl-6 [&_.rsw-ce_ul]:my-2
+            [&_.rsw-ce_ol]:list-decimal [&_.rsw-ce_ol]:pl-6 [&_.rsw-ce_ol]:my-2
+            [&_.rsw-ce_a]:text-primary [&_.rsw-ce_a]:underline
+            ${isInvalid ? "border-destructive" : "border-input"}
+          `}
                     >
                       <DefaultEditor
                         value={field.state.value}
@@ -381,6 +394,7 @@ const CreateMealForm = () => {
                         onBlur={field.handleBlur}
                       />
                     </div>
+
                     <p className="text-xs text-muted-foreground">
                       Use the toolbar for formatting (bold, lists, links,
                       headings)
