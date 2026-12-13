@@ -39,6 +39,9 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
   const [editing, setEditing] = useState<IMeal | null>(null);
   const [deleting, setDeleting] = useState<IMeal | null>(null);
 
+  const handleView = (data: IMeal) => {
+    console.log(data);
+  }
   const handleEdit = (data: IMeal) => setEditing(data);
   const handleDelete = (data: IMeal) => setDeleting(data);
 
@@ -82,6 +85,7 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
             ]),
         }}
         actions={{
+          onView: handleView,
           onEdit: handleEdit,
           onDelete: handleDelete,
         }}
@@ -117,7 +121,7 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
         title="Delete Meal"
         itemName={`"${deleting?.title}" meal`}
         deleteAction={() => deleteUserMeal(deleting?.id as string)}
-        queryKey={["userMeals"]}
+        queryKey={["user-meals"]}
         successMessage="Meal deleted successfully"
         errorMessage="Failed to delete meal"
       />
