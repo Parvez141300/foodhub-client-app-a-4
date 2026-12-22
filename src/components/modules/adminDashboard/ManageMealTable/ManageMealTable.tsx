@@ -16,6 +16,7 @@ import OfficialFilter from "./filters/OfficialFilter";
 import DietaryFilter from "./filters/DietaryFilter";
 import SortOrderFilter from "./filters/SortOrderFilter";
 import PriceRangeFilter from "./filters/PriceRangeFilter";
+import { useRouter } from "next/navigation";
 
 const ManageMealTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -33,16 +34,20 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
     queryFn: () => getAllOrQueryUserMeal(queryString),
   });
 
+  const router = useRouter();
+
   const meals = mealResponse?.data;
   const paginationMeta = mealResponse?.pagination;
 
-  const [editing, setEditing] = useState<IMeal | null>(null);
+  // const [editing, setEditing] = useState<IMeal | null>(null);
   const [deleting, setDeleting] = useState<IMeal | null>(null);
 
   const handleView = (data: IMeal) => {
     console.log(data);
-  }
-  const handleEdit = (data: IMeal) => setEditing(data);
+  };
+  const handleEdit = (data: IMeal) => {
+    router.push(`/admin-dashboard/edit-meal/${data.id}`);
+  };
   const handleDelete = (data: IMeal) => setDeleting(data);
 
   return (
