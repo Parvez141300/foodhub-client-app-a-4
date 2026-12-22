@@ -44,6 +44,7 @@ const ManageMealTable = ({ queryString }: { queryString: string }) => {
 
   const handleView = (data: IMeal) => {
     console.log(data);
+    window.open(`/meals/${data.id}`, "_blank", "noopener,noreferrer");
   };
   const handleEdit = (data: IMeal) => {
     router.push(`/admin-dashboard/edit-meal/${data.id}`);
