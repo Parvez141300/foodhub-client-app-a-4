@@ -92,17 +92,9 @@ const deleteUserMeal = async (mealId: string) => {
 }
 
 const getMealById = async (mealId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/meals/${mealId}`, {
-        method: "GET",
-        headers: {
-            'Content-type': 'application/json',
-            cookie: cookieStore.toString(),
-        },
-    });
+    const result = await httpClient.get<IMeal>(`${BACKEND_URL}/api/meals/${mealId}`);
 
-    const res = await result.json();
-    return res;
+    return result;
 }
 
 const updateMealById = async (mealId: string, payload: Record<string, any>) => {
