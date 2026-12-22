@@ -98,18 +98,9 @@ const getMealById = async (mealId: string) => {
 }
 
 const updateMealById = async (mealId: string, payload: Record<string, any>) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/provider/meals/${mealId}`, {
-        method: "PATCH",
-        headers: {
-            'Content-type': 'application/json',
-            cookie: cookieStore.toString(),
-        },
-        body: JSON.stringify(payload),
-    });
+    const result = await httpClient.patch(`${BACKEND_URL}/api/user/meals/${mealId}`, payload);
 
-    const res = await result.json();
-    return res;
+    return result;
 }
 
 const getAllFeaturedMeals = async () => {

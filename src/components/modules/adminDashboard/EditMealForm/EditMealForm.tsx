@@ -148,6 +148,8 @@ const EditMealForm = ({ mealId }: { mealId: string }) => {
     );
   }
 
+  console.log("meal data", meal);
+
   if (!meal) {
     return (
       <Card className="w-full">
@@ -302,10 +304,8 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
     onSuccess: (result, _vars, ctx) => {
       if (result?.id) {
         toast.success("Meal updated successfully", { id: ctx?.toastId });
-        queryClient.invalidateQueries({ queryKey: ["userMeals"] });
         queryClient.invalidateQueries({ queryKey: ["user-meals"] });
         queryClient.invalidateQueries({ queryKey: ["meal", meal.id] });
-        router.push("/dashboard/meals");
       } else {
         toast.error("Failed to update meal", { id: ctx?.toastId });
       }
@@ -954,7 +954,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                   type="button"
                   variant="outline"
                   disabled={isUpdating}
-                  onClick={() => router.push("/dashboard/meals")}
+                  onClick={() => router.push("/admin-dashboard/meals")}
                 >
                   Cancel
                 </Button>
