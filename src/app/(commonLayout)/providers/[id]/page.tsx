@@ -17,8 +17,6 @@ import {
   Utensils,
   ChefHat,
   AlertCircle,
-  Star,
-  Users,
   Package,
   CheckCircle2,
   XCircle,
@@ -26,6 +24,25 @@ import {
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import Image from "next/image";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+
+// ✅ NEW — strip HTML tags + decode common entities into a readable snippet.
+// Needed because descriptions come from a rich-text editor and would
+// otherwise render as raw <h3 style="...">…</span> text inside line-clamp.
+const stripHtml = (html: string | undefined | null) => {
+  if (!html) return "";
+  return html
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+};
 
 const ProviderDetailsPage = async ({
   params,
@@ -259,8 +276,9 @@ const ProviderDetailsPage = async ({
                               <Badge variant="secondary">{meal.price}tk</Badge>
                             </div>
 
+                            {/* ✅ FIX — strip HTML so line-clamp works */}
                             <p className="text-sm text-muted-foreground line-clamp-2 mb-3">
-                              {meal.description}
+                              {stripHtml(meal.description)}
                             </p>
 
                             <div className="flex flex-wrap gap-2 mt-2">
@@ -293,14 +311,19 @@ const ProviderDetailsPage = async ({
                                 >
                                   Stock: {meal.stock}
                                 </span>
+
+                                <div className="flex items-center gap-1 text-sm">
+                                  {meal.is_available ? (
+                                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                                  ) : (
+                                    <XCircle className="h-4 w-4 text-destructive" />
+                                  )}
+                                </div>
                               </div>
-                              <div className="flex items-center gap-1 text-sm">
-                                {meal.is_available ? (
-                                  <CheckCircle2 className="h-4 w-4 text-primary" />
-                                ) : (
-                                  <XCircle className="h-4 w-4 text-destructive" />
-                                )}
-                              </div>
+
+                              <Link href={`/meals/${meal.id}`} target="_blank">
+                                <Button>Details</Button>
+                              </Link>
                             </div>
 
                             <div className="text-xs text-muted-foreground mt-2">
@@ -368,8 +391,9 @@ const ProviderDetailsPage = async ({
                                         <Sparkles className="h-4 w-4 text-primary" />
                                       )}
                                     </div>
+                                    {/* ✅ FIX — strip HTML so line-clamp works */}
                                     <p className="text-sm text-muted-foreground line-clamp-1">
-                                      {meal.description}
+                                      {stripHtml(meal.description)}
                                     </p>
                                   </div>
                                   <Badge variant="secondary" className="ml-2">
@@ -420,6 +444,12 @@ const ProviderDetailsPage = async ({
                                   <div className="text-xs text-muted-foreground">
                                     {formatDate(meal.created_at)}
                                   </div>
+                                  <Link
+                                    href={`/meals/${meal.id}`}
+                                    target="_blank"
+                                  >
+                                    <Button>Details</Button>
+                                  </Link>
                                 </div>
                               </div>
                             </div>
