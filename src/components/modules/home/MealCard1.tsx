@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Roles } from "@/constants/roles";
 import { cn } from "@/lib/utils";
+import { IMeal } from "@/types/meal.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BadgeCheck,
@@ -27,18 +28,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-type MealCardType = {
-  id: string;
-  title: string;
-  stock: number;
-  price: number;
-  image_url: string;
-  is_available: boolean;
-  is_official?: boolean;
-  tags?: string[];
-};
-
-export function MealCard1({ meal }: { meal: MealCardType }) {
+export function MealCard1({ meal }: { meal: IMeal }) {
   const [isHovered, setIsHovered] = useState(false);
   const queryClient = useQueryClient();
 
