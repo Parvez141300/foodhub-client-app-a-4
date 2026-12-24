@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
-import { FreeMode, Navigation, Thumbs, Zoom } from "swiper/modules";
+import { FreeMode, Thumbs, Zoom } from "swiper/modules";
 import type { Swiper as SwiperType } from "swiper";
 import Image from "next/image";
-import { X, ZoomIn } from "lucide-react";
+import { X, ZoomIn, ChevronLeft, ChevronRight } from "lucide-react";
 
 import "swiper/css";
 import "swiper/css/free-mode";
-import "swiper/css/navigation";
 import "swiper/css/thumbs";
 import "swiper/css/zoom";
 
@@ -23,12 +22,50 @@ interface MealImageCarouselProps {
   children?: React.ReactNode;
 }
 
+// ✅ Custom rounded nav button — white with black icon, works on any background
+function NavButton({
+  onClick,
+  position,
+  ariaLabel,
+  children,
+}: {
+  onClick: () => void;
+  position: "left" | "right";
+  ariaLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={`
+        absolute top-1/2 -translate-y-1/2 z-20
+        ${position === "left" ? "left-3" : "right-3"}
+        h-10 w-10 rounded-full
+        flex items-center justify-center
+        bg-white/90 hover:bg-white text-black
+        backdrop-blur-sm
+        shadow-lg hover:shadow-xl
+        transition-all duration-200
+        active:scale-95
+      `}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function MealImageCarousel({
   mainImage,
   images = [],
   alt,
   children,
 }: MealImageCarouselProps) {
+  const [mainSwiper, setMainSwiper] = useState<SwiperType | null>(null);
   const [thumbsSwiper, setThumbsSwiper] = useState<SwiperType | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -39,6 +76,7 @@ export default function MealImageCarousel({
     Boolean,
   );
   const uniqueImages = Array.from(new Set(allImages));
+  const hasMultiple = uniqueImages.length > 1;
 
   // Lock body scroll while lightbox is open
   useEffect(() => {
@@ -86,16 +124,17 @@ export default function MealImageCarousel({
         {/* ================= MAIN SWIPER ================= */}
         <div className="relative">
           <Swiper
-            loop={uniqueImages.length > 1}
+            onSwiper={setMainSwiper}
+            loop={hasMultiple}
             spaceBetween={10}
-            navigation={uniqueImages.length > 1}
+            navigation={false}
             thumbs={{
               swiper:
                 thumbsSwiper && !(thumbsSwiper as any).destroyed
                   ? thumbsSwiper
                   : null,
             }}
-            modules={[FreeMode, Navigation, Thumbs]}
+            modules={[FreeMode, Thumbs]}
             className="h-100 w-full rounded-lg overflow-hidden"
           >
             {uniqueImages.map((src, idx) => (
@@ -125,12 +164,32 @@ export default function MealImageCarousel({
             ))}
           </Swiper>
 
+          {/* ✅ Custom rounded nav buttons (main carousel) */}
+          {hasMultiple && (
+            <>
+              <NavButton
+                position="left"
+                ariaLabel="Previous image"
+                onClick={() => mainSwiper?.slidePrev()}
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </NavButton>
+              <NavButton
+                position="right"
+                ariaLabel="Next image"
+                onClick={() => mainSwiper?.slideNext()}
+              >
+                <ChevronRight className="h-5 w-5" />
+              </NavButton>
+            </>
+          )}
+
           {/* Badges / overlay passed from parent */}
           {children}
         </div>
 
         {/* ================= THUMBS SWIPER ================= */}
-        {uniqueImages.length > 1 && (
+        {hasMultiple && (
           <Swiper
             onSwiper={setThumbsSwiper}
             spaceBetween={10}
@@ -141,7 +200,7 @@ export default function MealImageCarousel({
             }}
             freeMode={true}
             watchSlidesProgress={true}
-            modules={[FreeMode, Navigation, Thumbs]}
+            modules={[FreeMode]}
             className="h-20"
           >
             {uniqueImages.map((src, idx) => (
@@ -171,7 +230,7 @@ export default function MealImageCarousel({
             type="button"
             variant="ghost"
             size="icon"
-            className="absolute top-4 right-4 z-10 text-white hover:bg-white/10"
+            className="absolute top-4 right-4 z-30 text-white hover:bg-white/10 rounded-full"
             onClick={(e) => {
               e.stopPropagation();
               setLightboxOpen(false);
@@ -180,22 +239,22 @@ export default function MealImageCarousel({
             <X className="h-6 w-6" />
           </Button>
 
-          <p className="absolute top-6 left-1/2 -translate-x-1/2 text-white/70 text-xs pointer-events-none">
+          <p className="absolute top-6 left-1/2 -translate-x-1/2 text-white/70 text-xs pointer-events-none z-20">
             Click the image to zoom in / out · Press Esc to close
           </p>
 
           <div
-            className="w-full h-full max-w-6xl max-h-[90vh]"
+            className="relative w-full h-full max-w-6xl max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
             <Swiper
-              initialSlide={lightboxIndex}
-              loop={uniqueImages.length > 1}
-              spaceBetween={10}
-              navigation={uniqueImages.length > 1}
-              zoom={{ maxRatio: 3, minRatio: 1, toggle: false }}
-              modules={[Navigation, Zoom]}
               onSwiper={setZoomSwiper}
+              initialSlide={lightboxIndex}
+              loop={hasMultiple}
+              spaceBetween={10}
+              navigation={false}
+              zoom={{ maxRatio: 3, minRatio: 1, toggle: false }}
+              modules={[Zoom]}
               className="h-full w-full"
             >
               {uniqueImages.map((src, idx) => (
@@ -214,6 +273,26 @@ export default function MealImageCarousel({
                 </SwiperSlide>
               ))}
             </Swiper>
+
+            {/* ✅ Custom rounded nav buttons (lightbox) */}
+            {hasMultiple && (
+              <>
+                <NavButton
+                  position="left"
+                  ariaLabel="Previous image"
+                  onClick={() => zoomSwiper?.slidePrev()}
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </NavButton>
+                <NavButton
+                  position="right"
+                  ariaLabel="Next image"
+                  onClick={() => zoomSwiper?.slideNext()}
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </NavButton>
+              </>
+            )}
           </div>
         </div>
       )}
