@@ -23,16 +23,12 @@ import {
   Clock,
   CheckCircle,
   XCircle,
-  MapPin,
   Star,
   Truck,
-  PlusIcon,
   StarIcon,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { use } from "react";
+import { useState, use } from "react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -46,13 +42,11 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupText,
   InputGroupTextarea,
 } from "@/components/ui/input-group";
 import { Rating } from "@/components/reui/rating";
 import {
   Item,
-  ItemActions,
   ItemContent,
   ItemDescription,
   ItemGroup,
@@ -60,224 +54,240 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+import MealImageCarousel from "@/components/meal/MealImageCarousel";
+
 export default function MealDetailsPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const [meal, setMeal] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [cartLoading, setCartLoading] = useState(false);
-  const [wishListLoading, setWishListLoading] = useState(false);
+  const queryClient = useQueryClient();
+
   const [quantity, setQuantity] = useState(1);
-  const [userData, setUserData] = useState<any>(null);
-  const [reviews, setReviews] = useState<any>(null);
   const [productRating, setProductRating] = useState(0);
-  const [fReview, setFReview] = useState(false);
 
-  console.log("reviews", reviews);
+  // ============================================================
+  // QUERIES
+  // ============================================================
 
-  useEffect(() => {
-    const fetchMeal = async () => {
-      try {
-        setLoading(true);
-        const session = await getCurrentUser();
-        const data = await getMealById(id);
-        setMeal(data);
-        setUserData(session?.user);
-      } catch (error) {
-        console.error("Error fetching meal:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  // Current logged-in user
+  const { data: userData } = useQuery({
+    queryKey: ["current-user"],
+    queryFn: async () => {
+      const session = await getCurrentUser();
+      return session?.user ?? null;
+    },
+    staleTime: 5 * 60 * 1000, // 5 min
+  });
 
-    fetchMeal();
-  }, [id]);
+  // Meal details
+  const {
+    data: meal,
+    isLoading: mealLoading,
+    isError: mealError,
+  } = useQuery({
+    queryKey: ["meal", id],
+    queryFn: () => getMealById(id),
+    enabled: !!id,
+    staleTime: 60 * 1000,
+  });
 
-  // to render and rerender the review section
-  useEffect(() => {
-    const fetchReview = async () => {
-      const mealDataWithReview = await getMealReview(id);
-      setReviews(mealDataWithReview.reviews);
-    };
-    fetchReview();
-  }, [id, fReview]);
+  // Reviews for this meal
+  const { data: reviews } = useQuery({
+    queryKey: ["meal-reviews", id],
+    queryFn: async () => {
+      const res = await getMealReview(id);
+      return res?.reviews ?? [];
+    },
+    enabled: !!id,
+  });
 
-  // Helper function to display provider contact info
-  const getProviderPhone = () => {
-    if (meal?.provider?.phone) {
-      return meal.provider.phone;
-    }
-    return (
-      <span className="text-muted-foreground italic">
-        Haven't added phone number
-      </span>
-    );
-  };
+  // ============================================================
+  // MUTATIONS
+  // ============================================================
 
-  const getProviderImage = () => {
-    if (meal?.provider?.image) {
-      return meal.provider.image;
-    }
-    return null;
-  };
-
-  const getProviderNameInitials = () => {
-    return meal?.provider?.name
-      ?.split(" ")
-      .map((n: string) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  };
-
-  // Handle add to cart
-  const handleAddToCart = async () => {
-    const toastId = toast.loading("Adding to cart");
-    setCartLoading(true);
-    try {
-      if (!userData) {
-        setCartLoading(false);
-        return toast.error("User Need to login to add to cart", {
-          id: toastId,
-        });
-      }
-      if (userData.role !== Roles.CUSTOMER) {
-        setCartLoading(false);
-        return toast.error("Only Customer user can add to cart", {
-          id: toastId,
-        });
-      }
-
-      if (quantity > meal?.quantity) {
-        return toast.error(
-          "Can not add this much of quantity to cart which exceed the limit of the meal stock",
-          { id: toastId },
-        );
-      }
-
-      const result = await createCartWithCartItem({
-        userId: userData.id,
-        mealId: id,
-        quantity: quantity,
-      });
-      console.log("added to cart response", result);
+  // Add to cart
+  const addToCartMutation = useMutation({
+    mutationFn: async (payload: {
+      userId: string;
+      mealId: string;
+      quantity: number;
+    }) => createCartWithCartItem(payload),
+    onMutate: () => {
+      const toastId = toast.loading("Adding to cart");
+      return { toastId };
+    },
+    onSuccess: (result, vars, ctx) => {
       if (result?.id) {
-        toast.success(`Added ${quantity} x ${meal?.title} to cart`, {
-          id: toastId,
+        toast.success(`Added ${vars.quantity} x ${meal?.title} to cart`, {
+          id: ctx?.toastId,
         });
+        // Refresh cart-related queries
+        queryClient.invalidateQueries({ queryKey: ["cart"] });
+        queryClient.invalidateQueries({ queryKey: ["meal", id] });
       } else {
-        setCartLoading(false);
-        toast.error("Failed to add to cart", { id: toastId });
+        toast.error("Failed to add to cart", { id: ctx?.toastId });
       }
-    } catch (error: any) {
-      toast.error(error?.message, { id: toastId });
-    } finally {
-      setCartLoading(false);
-    }
-  };
-
-  // Handle add to wishlist
-  const handleAddToWishlist = async () => {
-    const toastId = toast.loading("Adding to wish list");
-    setWishListLoading(true);
-    try {
-      if (!userData) {
-        setWishListLoading(false);
-        return toast.error("User Need to login to add to wish list", {
-          id: toastId,
-        });
-      }
-      if (userData.role !== Roles.CUSTOMER) {
-        setWishListLoading(false);
-        return toast.error("Only Customer user can add to wish list", {
-          id: toastId,
-        });
-      }
-
-      const result = await createWishList({
-        userId: userData.id,
-        mealId: id,
+    },
+    onError: (error: any, _vars, ctx) => {
+      toast.error(error?.message || "Failed to add to cart", {
+        id: ctx?.toastId,
       });
-      console.log("added to wish list response", result);
+    },
+  });
+
+  // Add to wishlist
+  const addToWishlistMutation = useMutation({
+    mutationFn: async (payload: { userId: string; mealId: string }) =>
+      createWishList(payload),
+    onMutate: () => {
+      const toastId = toast.loading("Adding to wish list");
+      return { toastId };
+    },
+    onSuccess: (result, _vars, ctx) => {
       if (result?.id) {
-        toast.success(`Added ${quantity} x ${meal?.title} to wish list`, {
-          id: toastId,
+        toast.success(`Added ${meal?.title} to wish list`, {
+          id: ctx?.toastId,
         });
+        queryClient.invalidateQueries({ queryKey: ["wishlist"] });
       } else {
-        setWishListLoading(false);
-        toast.error("This wish list already in Wish List", { id: toastId });
+        toast.error("This wish list already in Wish List", {
+          id: ctx?.toastId,
+        });
       }
-    } catch (error: any) {
-      toast.error(error?.message, { id: toastId });
-    } finally {
-      setWishListLoading(false);
+    },
+    onError: (error: any, _vars, ctx) => {
+      toast.error(error?.message || "Failed to add to wish list", {
+        id: ctx?.toastId,
+      });
+    },
+  });
+
+  // Create review
+  const createReviewMutation = useMutation({
+    mutationFn: async (payload: {
+      userId: string;
+      mealId: string;
+      rating: number;
+      comment: string;
+    }) =>
+      createMealReview(
+        payload.userId,
+        payload.mealId,
+        payload.rating,
+        payload.comment,
+      ),
+    onMutate: () => {
+      const toastId = toast.loading("Creating a Review");
+      return { toastId };
+    },
+    onSuccess: (result, _vars, ctx) => {
+      if (result?.id) {
+        toast.success("Successfully Created Review", { id: ctx?.toastId });
+        // Refetch reviews + meal (avg_rating / total_reviews may change)
+        queryClient.invalidateQueries({ queryKey: ["meal-reviews", id] });
+        queryClient.invalidateQueries({ queryKey: ["meal", id] });
+      } else {
+        toast.error("Failed to create review", { id: ctx?.toastId });
+      }
+    },
+    onError: (error: any, _vars, ctx) => {
+      toast.error(error?.message || "Failed to create review", {
+        id: ctx?.toastId,
+      });
+    },
+  });
+
+  // ============================================================
+  // HANDLERS
+  // ============================================================
+
+  const handleAddToCart = () => {
+    if (!userData) {
+      return toast.error("User Need to login to add to cart");
     }
+    if (userData.role !== Roles.CUSTOMER) {
+      return toast.error("Only Customer user can add to cart");
+    }
+    if (quantity > meal?.stock) {
+      return toast.error(
+        "Can not add this much of quantity to cart which exceed the limit of the meal stock",
+      );
+    }
+    addToCartMutation.mutate({
+      userId: userData.id,
+      mealId: id,
+      quantity,
+    });
   };
 
-  // Handle share
+  const handleAddToWishlist = () => {
+    if (!userData) {
+      return toast.error("User Need to login to add to wish list");
+    }
+    if (userData.role !== Roles.CUSTOMER) {
+      return toast.error("Only Customer user can add to wish list");
+    }
+    addToWishlistMutation.mutate({ userId: userData.id, mealId: id });
+  };
+
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
     toast.success("Link copied to clipboard!");
   };
 
-  // Handle order now
-  // const handleOrderNow = () => {
-  //   if (!userData) {
-  //     return toast.error("User Need to login to add to cart");
-  //   }
-  //   if (userData.role !== Roles.CUSTOMER) {
-  //     return toast.error("Only Customer user can add to cart");
-  //   }
-  //   toast.success("Proceeding to checkout...");
-  // };
-
-  // rating message by toast
   const handleRatingChange = (rating: number) => {
     setProductRating(rating);
-    toast.success("Rated {rating} out of 5", {
+    toast.success(`Rated ${rating} out of 5`, {
       description: `Rated ${rating} out of 5`,
     });
   };
 
-  // submit review
-  const handleReview = async (e: any) => {
+  const handleReview = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = e.target;
-    const userComment = form.review.value;
-    const toastId = toast.loading("Creating a Review");
-    try {
-      if (!userData.id) {
-        return toast.error("User need to login first to give review", {id: toastId});
-      }
-      if (!productRating) {
-        return toast.error("You haven't rated yet", {id: toastId});
-      }
-      if (!userComment.trim()) {
-        return toast.error("Review can't be empty", {id: toastId});
-      }
-      const result = await createMealReview(
-        userData.id,
-        id,
-        productRating,
-        userComment,
-      );
-      if (result?.id) {
-        toast.success("Successfully Created Review", { id: toastId });
-        form.reset();
-        setProductRating(0);
-        setFReview(true);
-      } else {
-        toast.error("Failed to create review", { id: toastId });
-      }
-    } catch (error: any) {
-      toast.error(error.message, { id: toastId });
+    const form = e.currentTarget;
+    const userComment = (
+      form.elements.namedItem("review") as HTMLTextAreaElement
+    )?.value;
+
+    if (!userData?.id) {
+      return toast.error("User need to login first to give review");
     }
+    if (!productRating) {
+      return toast.error("You haven't rated yet");
+    }
+    if (!userComment?.trim()) {
+      return toast.error("Review can't be empty");
+    }
+
+    createReviewMutation.mutate(
+      {
+        userId: userData.id,
+        mealId: id,
+        rating: productRating,
+        comment: userComment,
+      },
+      {
+        onSuccess: () => {
+          // Reset form on successful mutation
+          form.reset();
+          setProductRating(0);
+        },
+      },
+    );
   };
 
-  if (loading) {
+  // ============================================================
+  // GUARDS
+  // ============================================================
+
+  const cartLoading = addToCartMutation.isPending;
+  const wishListLoading = addToWishlistMutation.isPending;
+
+  if (mealLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <LoadingSpinner />
@@ -285,7 +295,7 @@ export default function MealDetailsPage({
     );
   }
 
-  if (!meal) {
+  if (mealError || !meal) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Card className="p-8 text-center">
@@ -300,6 +310,25 @@ export default function MealDetailsPage({
       </div>
     );
   }
+
+  const getProviderPhone = () => {
+    if (meal?.provider?.phone) return meal.provider.phone;
+    return (
+      <span className="text-muted-foreground italic">
+        Haven't added phone number
+      </span>
+    );
+  };
+
+  const getProviderImage = () => meal?.provider?.image ?? null;
+
+  const getProviderNameInitials = () =>
+    meal?.provider?.name
+      ?.split(" ")
+      .map((n: string) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
 
   return (
     <div className="min-h-screen bg-linear-to-b from-background to-secondary/5">
@@ -318,21 +347,16 @@ export default function MealDetailsPage({
         </div>
 
         <div className="grid lg:grid-cols-3 gap-8">
-          {/* Left Column - Image and Actions */}
+          {/* Left Column */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Main Image */}
+            {/* Image Carousel */}
             <Card className="overflow-hidden border-2">
-              <div className="relative h-100 w-full">
-                <Image
-                  src={meal?.image_url}
-                  alt={meal?.title}
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  className="object-cover"
-                  priority
-                />
-                {/* Availability Badge */}
-                <div className="absolute top-4 right-4">
+              <MealImageCarousel
+                mainImage={meal?.image_url}
+                images={meal?.images ?? []}
+                alt={meal?.title}
+              >
+                <div className="absolute top-4 right-4 z-10">
                   {meal?.is_available ? (
                     <Badge className="bg-green-500 hover:bg-green-600 text-white px-3 py-1">
                       <CheckCircle className="w-4 h-4 mr-1 inline" /> Available
@@ -343,15 +367,14 @@ export default function MealDetailsPage({
                     </Badge>
                   )}
                 </div>
-                {/* Featured Badge */}
                 {meal?.is_featured && (
-                  <div className="absolute top-4 left-4">
+                  <div className="absolute top-4 left-4 z-10">
                     <Badge className="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1">
                       <Star className="w-4 h-4 mr-1 inline" /> Featured
                     </Badge>
                   </div>
                 )}
-              </div>
+              </MealImageCarousel>
             </Card>
 
             {/* Action Buttons */}
@@ -361,17 +384,8 @@ export default function MealDetailsPage({
                 disabled={!meal?.is_available || cartLoading}
                 className="w-full"
               >
-                {cartLoading ? (
-                  <>
-                    <ShoppingCart className="w-4 h-4 mr-2" />
-                    Adding to Cart...
-                  </>
-                ) : (
-                  <>
-                    <ShoppingCart className="w-4 h-4 mr-2" />
-                    Add to Cart
-                  </>
-                )}
+                <ShoppingCart className="w-4 h-4 mr-2" />
+                {cartLoading ? "Adding to Cart..." : "Add to Cart"}
               </Button>
               <Button
                 onClick={handleAddToWishlist}
@@ -379,27 +393,9 @@ export default function MealDetailsPage({
                 variant="outline"
                 className="w-full"
               >
-                {wishListLoading ? (
-                  <>
-                    <Heart className="w-4 h-4 mr-2" />
-                    Adding to Wishlist...
-                  </>
-                ) : (
-                  <>
-                    <Heart className="w-4 h-4 mr-2" />
-                    Wishlist
-                  </>
-                )}
+                <Heart className="w-4 h-4 mr-2" />
+                {wishListLoading ? "Adding to Wishlist..." : "Wishlist"}
               </Button>
-              {/* <Button
-                onClick={handleOrderNow}
-                disabled={!meal?.is_available}
-                variant="secondary"
-                className="w-full"
-              >
-                <Truck className="w-4 h-4 mr-2" />
-                Order Now
-              </Button> */}
               <Button
                 onClick={handleShare}
                 variant="outline"
@@ -445,24 +441,25 @@ export default function MealDetailsPage({
               </CardContent>
             </Card>
 
-            {/* Description Tabs */}
+            {/* Tabs */}
             <Tabs defaultValue="description" className="w-full">
               <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="description">Description</TabsTrigger>
                 <TabsTrigger value="details">Details</TabsTrigger>
                 <TabsTrigger value="reviews">Reviews</TabsTrigger>
               </TabsList>
-              {/* description */}
+
               <TabsContent value="description" className="mt-4">
                 <Card>
                   <CardContent className="p-6">
-                    <p className="text-muted-foreground whitespace-pre-line">
-                      {meal?.description}
-                    </p>
+                    <div
+                      className="text-muted-foreground prose prose-sm max-w-none dark:prose-invert"
+                      dangerouslySetInnerHTML={{ __html: meal?.description }}
+                    />
                   </CardContent>
                 </Card>
               </TabsContent>
-              {/* detaisl */}
+
               <TabsContent value="details" className="mt-4">
                 <Card>
                   <CardContent className="p-6">
@@ -509,7 +506,7 @@ export default function MealDetailsPage({
                   </CardContent>
                 </Card>
               </TabsContent>
-              {/* reviews */}
+
               <TabsContent value="reviews" className="mt-4">
                 <Card>
                   <CardHeader>
@@ -543,29 +540,18 @@ export default function MealDetailsPage({
                                   {review?.comment}
                                 </ItemDescription>
                               </ItemContent>
-                              <ItemActions>
-                                {/* <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="rounded-full"
-                                >
-                                  <PlusIcon />
-                                </Button> */}
-                              </ItemActions>
                             </Item>
                           </ItemGroup>
                         ))}
                       </div>
                     ) : (
-                      <CardContent className="p-6 text-center text-muted-foreground">
+                      <div className="p-6 text-center text-muted-foreground">
                         No reviews yet. Be the first to review!
-                      </CardContent>
+                      </div>
                     )}
                   </CardContent>
-                  {/* review and rating */}
                   <CardFooter>
                     <FieldGroup>
-                      {/* rating */}
                       <Field>
                         <FieldLabel>Rating</FieldLabel>
                         <div className="space-y-8">
@@ -577,7 +563,6 @@ export default function MealDetailsPage({
                           />
                         </div>
                       </Field>
-                      {/* review form */}
                       <Field>
                         <FieldLabel htmlFor="block-end-textarea">
                           Your Review
@@ -595,8 +580,11 @@ export default function MealDetailsPage({
                                 size="sm"
                                 className="ml-auto"
                                 type="submit"
+                                disabled={createReviewMutation.isPending}
                               >
-                                Post
+                                {createReviewMutation.isPending
+                                  ? "Posting..."
+                                  : "Post"}
                               </InputGroupButton>
                             </InputGroupAddon>
                           </InputGroup>
@@ -609,9 +597,8 @@ export default function MealDetailsPage({
             </Tabs>
           </div>
 
-          {/* Right Column - Info and Provider Details */}
+          {/* Right Column */}
           <div className="space-y-6">
-            {/* Meal Info Card */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-3xl">{meal?.title}</CardTitle>
@@ -639,18 +626,21 @@ export default function MealDetailsPage({
                   <div className="flex items-center gap-2">
                     <Clock className="w-4 h-4 text-muted-foreground" />
                     <span className="text-sm">
-                      Estimated delivery: 30-45 min
+                      Estimated delivery: {meal?.delivery_time ?? "30-45 min"}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Truck className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm">Free delivery over ৳500</span>
+                    <span className="text-sm">
+                      {meal?.delivery_fee
+                        ? `Delivery fee ৳${meal.delivery_fee}`
+                        : "Free delivery"}
+                    </span>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Provider Info Card */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -729,7 +719,6 @@ export default function MealDetailsPage({
               </CardFooter>
             </Card>
 
-            {/* Delivery Info Card */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
@@ -744,7 +733,9 @@ export default function MealDetailsPage({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Estimated Time</span>
-                  <span className="font-medium">30-45 min</span>
+                  <span className="font-medium">
+                    {meal?.delivery_time ?? "30-45 min"}
+                  </span>
                 </div>
                 <Separator />
                 <div className="flex justify-between font-bold">
@@ -756,11 +747,9 @@ export default function MealDetailsPage({
           </div>
         </div>
 
-        {/* Related Meals Section (Optional) */}
         <section className="mt-12">
           <h2 className="text-2xl font-bold mb-6">You Might Also Like</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* You can add related meals here */}
             <Card className="p-8 text-center text-muted-foreground">
               More meals coming soon...
             </Card>
