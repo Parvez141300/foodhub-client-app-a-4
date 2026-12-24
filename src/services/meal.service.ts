@@ -4,6 +4,7 @@ import { userServices } from "./user.service";
 import { httpClient } from "@/lib/http/httpClient";
 import { IPaginatedData } from "@/types/pagination.type";
 import { IMeal } from "@/types/meal.type";
+import { updateTag } from "next/cache";
 
 interface GetMealsParams {
     is_featured?: boolean;
@@ -81,13 +82,13 @@ const getHomeMeals = async (params?: GetMealsParams, options?: MealServiceOption
 
 const createMeal = async (payload: Record<string, any>) => {
     const result = await httpClient.post(`${BACKEND_URL}/api/user/meals`, payload);
-
+    updateTag("meals");
     return result;
 }
 
 const deleteUserMeal = async (mealId: string) => {
     const result = await httpClient.delete(`${BACKEND_URL}/api/user/meals/${mealId}`);
-
+    updateTag("meals");
     return result;
 }
 
@@ -99,7 +100,7 @@ const getMealById = async (mealId: string) => {
 
 const updateMealById = async (mealId: string, payload: Record<string, any>) => {
     const result = await httpClient.patch(`${BACKEND_URL}/api/user/meals/${mealId}`, payload);
-
+    updateTag("meals");
     return result;
 }
 
