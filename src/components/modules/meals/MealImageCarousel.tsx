@@ -22,7 +22,7 @@ interface MealImageCarouselProps {
   children?: React.ReactNode;
 }
 
-// ✅ Custom rounded nav button — white with black icon, works on any background
+// ✅ Custom rounded nav button — responsive size + position
 function NavButton({
   onClick,
   position,
@@ -44,8 +44,9 @@ function NavButton({
       }}
       className={`
         absolute top-1/2 -translate-y-1/2 z-20
-        ${position === "left" ? "left-3" : "right-3"}
-        h-10 w-10 rounded-full
+        ${position === "left" ? "left-2 sm:left-3" : "right-2 sm:right-3"}
+        h-8 w-8 sm:h-10 sm:w-10
+        rounded-full
         flex items-center justify-center
         bg-white/90 hover:bg-white text-black
         backdrop-blur-sm
@@ -120,13 +121,13 @@ export default function MealImageCarousel({
 
   return (
     <>
-      <div className="space-y-3">
+      <div className="space-y-2 sm:space-y-3">
         {/* ================= MAIN SWIPER ================= */}
         <div className="relative">
           <Swiper
             onSwiper={setMainSwiper}
             loop={hasMultiple}
-            spaceBetween={10}
+            spaceBetween={8}
             navigation={false}
             thumbs={{
               swiper:
@@ -135,25 +136,26 @@ export default function MealImageCarousel({
                   : null,
             }}
             modules={[FreeMode, Thumbs]}
-            className="h-100 w-full rounded-lg overflow-hidden"
+            // ✅ Responsive height: 240 → 300 → 360 → 400
+            className="h-60 sm:h-75 md:h-90 lg:h-100 w-full rounded-lg overflow-hidden"
           >
             {uniqueImages.map((src, idx) => (
               <SwiperSlide key={idx}>
                 <div
-                  className="relative h-100 w-full cursor-zoom-in group"
+                  className="relative h-full w-full cursor-zoom-in group"
                   onClick={() => openLightbox(idx)}
                 >
                   <Image
                     src={src}
                     alt={`${alt} ${idx + 1}`}
                     fill
-                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 66vw, 50vw"
+                    sizes="(max-width: 1023px) 100vw, 66vw"
                     className="object-cover"
                     priority={idx === 0}
                   />
 
-                  {/* Hover hint */}
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20 pointer-events-none">
+                  {/* Hover hint (desktop only) */}
+                  <div className="hidden sm:flex absolute inset-0 items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20 pointer-events-none">
                     <span className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 text-white text-xs px-3 py-1.5 rounded-full">
                       <ZoomIn className="h-3.5 w-3.5" />
                       Click to zoom
@@ -172,14 +174,14 @@ export default function MealImageCarousel({
                 ariaLabel="Previous image"
                 onClick={() => mainSwiper?.slidePrev()}
               >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
               </NavButton>
               <NavButton
                 position="right"
                 ariaLabel="Next image"
                 onClick={() => mainSwiper?.slideNext()}
               >
-                <ChevronRight className="h-5 w-5" />
+                <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
               </NavButton>
             </>
           )}
@@ -192,25 +194,27 @@ export default function MealImageCarousel({
         {hasMultiple && (
           <Swiper
             onSwiper={setThumbsSwiper}
-            spaceBetween={10}
+            spaceBetween={6}
             slidesPerView={4}
             breakpoints={{
-              640: { slidesPerView: 5 },
-              1024: { slidesPerView: 6 },
+              0: { spaceBetween: 6, slidesPerView: 4 },
+              640: { spaceBetween: 8, slidesPerView: 5 },
+              1024: { spaceBetween: 10, slidesPerView: 6 },
             }}
             freeMode={true}
             watchSlidesProgress={true}
             modules={[FreeMode]}
-            className="h-20"
+            // ✅ Responsive height: 56 → 64 → 80
+            className="h-14 sm:h-16 md:h-20"
           >
             {uniqueImages.map((src, idx) => (
               <SwiperSlide key={idx} className="cursor-pointer">
-                <div className="relative h-20 w-full rounded-md overflow-hidden border-2">
+                <div className="relative h-14 sm:h-16 md:h-20 w-full rounded-md overflow-hidden border-2">
                   <Image
                     src={src}
                     alt={`${alt} thumbnail ${idx + 1}`}
                     fill
-                    sizes="25vw"
+                    sizes="(max-width: 639px) 25vw, (max-width: 1023px) 20vw, 17vw"
                     className="object-cover"
                   />
                 </div>
@@ -230,21 +234,22 @@ export default function MealImageCarousel({
             type="button"
             variant="ghost"
             size="icon"
-            className="absolute top-4 right-4 z-30 text-white hover:bg-white/10 rounded-full"
+            className="absolute top-2 right-2 sm:top-4 sm:right-4 z-30 text-white hover:bg-white/10 rounded-full"
             onClick={(e) => {
               e.stopPropagation();
               setLightboxOpen(false);
             }}
           >
-            <X className="h-6 w-6" />
+            <X className="h-5 w-5 sm:h-6 sm:w-6" />
           </Button>
 
-          <p className="absolute top-6 left-1/2 -translate-x-1/2 text-white/70 text-xs pointer-events-none z-20">
-            Click the image to zoom in / out · Press Esc to close
+          <p className="absolute top-2 sm:top-6 left-1/2 -translate-x-1/2 text-white/70 text-[10px] sm:text-xs pointer-events-none z-20 text-center px-4">
+            Click / tap image to zoom
+            <span className="hidden sm:inline"> · Press Esc to close</span>
           </p>
 
           <div
-            className="relative w-full h-full max-w-6xl max-h-[90vh]"
+            className="relative w-full h-full max-w-6xl max-h-[85vh] sm:max-h-[90vh] p-2 sm:p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <Swiper
@@ -282,14 +287,14 @@ export default function MealImageCarousel({
                   ariaLabel="Previous image"
                   onClick={() => zoomSwiper?.slidePrev()}
                 >
-                  <ChevronLeft className="h-5 w-5" />
+                  <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                 </NavButton>
                 <NavButton
                   position="right"
                   ariaLabel="Next image"
                   onClick={() => zoomSwiper?.slideNext()}
                 >
-                  <ChevronRight className="h-5 w-5" />
+                  <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
                 </NavButton>
               </>
             )}
