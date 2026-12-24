@@ -12,14 +12,14 @@ interface GetMealsParams {
     limit?: string;
 }
 
-interface MealSercieOptions {
+interface MealServiceOptions {
     cache: string;
     revalidate: number;
 }
 
 const BACKEND_URL = env.BACKEND_URL;
 
-const getAllOrQueryMeal = async (params?: GetMealsParams, options?: MealSercieOptions) => {
+const getAllOrQueryMeal = async (params?: GetMealsParams, options?: MealServiceOptions) => {
     try {
         const url = new URL(`${BACKEND_URL}/api/meals?`);
 
@@ -52,7 +52,7 @@ const getAllOrQueryUserMeal = async (queryString: string) => {
     return result;
 }
 
-const getHomeMeals = async (params?: GetMealsParams, options?: MealSercieOptions) => {
+const getHomeMeals = async (params?: GetMealsParams, options?: MealServiceOptions) => {
     try {
         const url = new URL(`${BACKEND_URL}/api/meals?`);
 

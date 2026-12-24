@@ -2,11 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  CircleAlertIcon,
-  CircleCheckIcon,
-  CircleDashedIcon,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 import {
   NavigationMenu,
@@ -15,157 +12,121 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
-  navigationMenuTriggerStyle,
 } from "@/components/ui/navigation-menu";
+import { getAllCategory } from "@/actions/category.action";
+import { getAllCuisine } from "@/actions/cuisine.action";
+import { getAllDietary } from "@/actions/dietary.action";
 
-const components: { title: string; href: string; description: string }[] = [
-  {
-    title: "Alert Dialog",
-    href: "/docs/primitives/alert-dialog",
-    description:
-      "A modal dialog that interrupts the user with important content and expects a response.",
-  },
-  {
-    title: "Hover Card",
-    href: "/docs/primitives/hover-card",
-    description:
-      "For sighted users to preview content available behind a link.",
-  },
-  {
-    title: "Progress",
-    href: "/docs/primitives/progress",
-    description:
-      "Displays an indicator showing the completion progress of a task, typically displayed as a progress bar.",
-  },
-  {
-    title: "Scroll-area",
-    href: "/docs/primitives/scroll-area",
-    description: "Visually or semantically separates content.",
-  },
-  {
-    title: "Tabs",
-    href: "/docs/primitives/tabs",
-    description:
-      "A set of layered sections of content—known as tab panels—that are displayed one at a time.",
-  },
-  {
-    title: "Tooltip",
-    href: "/docs/primitives/tooltip",
-    description:
-      "A popup that displays information related to an element when the element receives keyboard focus or the mouse hovers over it.",
-  },
-];
+// ---------- types ----------
+type FilterItem = {
+  id: string;
+  name: string;
+};
 
-export function CategoryCuisineDietaryDropDown() {
+type FilterListResponse = {
+  data: FilterItem[];
+};
+
+// ---------- reusable dropdown ----------
+function FilterDropdown({
+  label,
+  queryKey,
+  queryFn,
+  hrefParam,
+}: {
+  label: string;
+  queryKey: string[];
+  queryFn: () => Promise<FilterListResponse>;
+  /** Query-param name used when building the filter URL, e.g. "category" */
+  hrefParam: string;
+}) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey,
+    queryFn,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const items = data?.data ?? [];
+
   return (
-    <div className="flex items-center">
-      {/* category */}
-      <NavigationMenu>
-        <NavigationMenuList>
-          <NavigationMenuItem>
-            <NavigationMenuTrigger className="bg-transparent">Category</NavigationMenuTrigger>
-            <NavigationMenuContent>
-              <ul className="grid w-32">
-                <li>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      Backlog
-                    </Link>
-                  </NavigationMenuLink>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      To Do
-                    </Link>
-                  </NavigationMenuLink>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      Done
-                    </Link>
-                  </NavigationMenuLink>
+    <NavigationMenu>
+      <NavigationMenuList>
+        <NavigationMenuItem>
+          <NavigationMenuTrigger className="bg-transparent">
+            {label}
+          </NavigationMenuTrigger>
+          <NavigationMenuContent>
+            <ul className="grid w-48 p-1">
+              {isLoading && (
+                <li className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading...
                 </li>
-              </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-        </NavigationMenuList>
-      </NavigationMenu>
-      {/* cuisine list */}
-      <NavigationMenu>
-        <NavigationMenuList>
-          <NavigationMenuItem>
-            <NavigationMenuTrigger className="bg-transparent">Cuisine</NavigationMenuTrigger>
-            <NavigationMenuContent>
-              <ul className="grid w-32">
-                <li>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      Backlog
-                    </Link>
-                  </NavigationMenuLink>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      To Do
-                    </Link>
-                  </NavigationMenuLink>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      Done
-                    </Link>
-                  </NavigationMenuLink>
+              )}
+
+              {isError && (
+                <li className="px-3 py-2 text-sm text-destructive">
+                  Failed to load {label.toLowerCase()}
                 </li>
-              </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-        </NavigationMenuList>
-      </NavigationMenu>
-      {/* dietary */}
-      <NavigationMenu>
-        <NavigationMenuList>
-          <NavigationMenuItem>
-            <NavigationMenuTrigger className="bg-transparent">Dietary</NavigationMenuTrigger>
-            <NavigationMenuContent>
-              <ul className="grid w-32">
-                <li>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      Backlog
-                    </Link>
-                  </NavigationMenuLink>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      To Do
-                    </Link>
-                  </NavigationMenuLink>
-                  <NavigationMenuLink asChild>
-                    <Link href="#" className="flex-row items-center gap-2">
-                      Done
-                    </Link>
-                  </NavigationMenuLink>
+              )}
+
+              {!isLoading && !isError && items.length === 0 && (
+                <li className="px-3 py-2 text-sm text-muted-foreground">
+                  No {label.toLowerCase()} yet
                 </li>
-              </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-        </NavigationMenuList>
-      </NavigationMenu>
-    </div>
+              )}
+
+              {!isLoading &&
+                !isError &&
+                items.map((item) => (
+                  <li key={item.id}>
+                    <NavigationMenuLink asChild>
+                      <Link
+                        href={`/meals?${hrefParam}=${item.id}`}
+                        className="flex-row items-center gap-2 capitalize"
+                      >
+                        {item.name}
+                      </Link>
+                    </NavigationMenuLink>
+                  </li>
+                ))}
+            </ul>
+          </NavigationMenuContent>
+        </NavigationMenuItem>
+      </NavigationMenuList>
+    </NavigationMenu>
   );
 }
 
-function ListItem({
-  title,
-  children,
-  href,
-  ...props
-}: React.ComponentPropsWithoutRef<"li"> & { href: string }) {
+// ---------- main component ----------
+export function CategoryCuisineDietaryDropDown() {
   return (
-    <li {...props}>
-      <NavigationMenuLink>
-        <Link href={href}>
-          <div className="flex flex-col gap-1 text-sm">
-            <div className="leading-none font-medium">{title}</div>
-            <div className="line-clamp-2 text-muted-foreground">{children}</div>
-          </div>
-        </Link>
-      </NavigationMenuLink>
-    </li>
+    <div className="flex items-center">
+      <FilterDropdown
+        label="Category"
+        queryKey={["categories", "nav-dropdown"]}
+        // ✅ coalesce the `| undefined` from the server action
+        queryFn={async () =>
+          (await getAllCategory("?limit=100")) ?? { data: [] }
+        }
+        hrefParam="category"
+      />
+      <FilterDropdown
+        label="Cuisine"
+        queryKey={["cuisines", "nav-dropdown"]}
+        queryFn={async () =>
+          (await getAllCuisine("?limit=100")) ?? { data: [] }
+        }
+        hrefParam="cuisine"
+      />
+      <FilterDropdown
+        label="Dietary"
+        queryKey={["dieteries", "nav-dropdown"]}
+        queryFn={async () =>
+          (await getAllDietary("?limit=100")) ?? { data: [] }
+        }
+        hrefParam="dietary"
+      />
+    </div>
   );
 }
