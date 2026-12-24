@@ -198,9 +198,9 @@ export default function MealImageCarousel({
             spaceBetween={6}
             slidesPerView={4}
             breakpoints={{
-              0: { spaceBetween: 6, slidesPerView: 4 },
+              0: { spaceBetween: 6, slidesPerView: 5 },
               640: { spaceBetween: 8, slidesPerView: 5 },
-              1024: { spaceBetween: 10, slidesPerView: 6 },
+              1024: { spaceBetween: 10, slidesPerView: 5 },
             }}
             freeMode={true}
             watchSlidesProgress={true}
