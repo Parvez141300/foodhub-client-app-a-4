@@ -55,8 +55,7 @@ import {
 } from "@/components/ui/item";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-
-import MealImageCarousel from "@/components/meal/MealImageCarousel";
+import MealImageCarousel from "@/components/modules/meals/MealImageCarousel";
 
 export default function MealDetailsPage({
   params,
@@ -80,7 +79,7 @@ export default function MealDetailsPage({
       const session = await getCurrentUser();
       return session?.user ?? null;
     },
-    staleTime: 5 * 60 * 1000, // 5 min
+    staleTime: 5 * 60 * 1000,
   });
 
   // Meal details
@@ -105,6 +104,9 @@ export default function MealDetailsPage({
     enabled: !!id,
   });
 
+  // ✅ Safe stock number — fixes "meal.stock is possibly undefined"
+  const maxStock = meal?.stock ?? 0;
+
   // ============================================================
   // MUTATIONS
   // ============================================================
@@ -125,7 +127,6 @@ export default function MealDetailsPage({
         toast.success(`Added ${vars.quantity} x ${meal?.title} to cart`, {
           id: ctx?.toastId,
         });
-        // Refresh cart-related queries
         queryClient.invalidateQueries({ queryKey: ["cart"] });
         queryClient.invalidateQueries({ queryKey: ["meal", id] });
       } else {
@@ -141,8 +142,9 @@ export default function MealDetailsPage({
 
   // Add to wishlist
   const addToWishlistMutation = useMutation({
+    // ✅ FIX: createWishList takes positional args (userId, mealId)
     mutationFn: async (payload: { userId: string; mealId: string }) =>
-      createWishList(payload),
+      await createWishList(payload.mealId),
     onMutate: () => {
       const toastId = toast.loading("Adding to wish list");
       return { toastId };
@@ -187,7 +189,6 @@ export default function MealDetailsPage({
     onSuccess: (result, _vars, ctx) => {
       if (result?.id) {
         toast.success("Successfully Created Review", { id: ctx?.toastId });
-        // Refetch reviews + meal (avg_rating / total_reviews may change)
         queryClient.invalidateQueries({ queryKey: ["meal-reviews", id] });
         queryClient.invalidateQueries({ queryKey: ["meal", id] });
       } else {
@@ -212,7 +213,8 @@ export default function MealDetailsPage({
     if (userData.role !== Roles.CUSTOMER) {
       return toast.error("Only Customer user can add to cart");
     }
-    if (quantity > meal?.stock) {
+    // ✅ FIX: use maxStock instead of meal?.stock
+    if (quantity > maxStock) {
       return toast.error(
         "Can not add this much of quantity to cart which exceed the limit of the meal stock",
       );
@@ -272,7 +274,6 @@ export default function MealDetailsPage({
       },
       {
         onSuccess: () => {
-          // Reset form on successful mutation
           form.reset();
           setProductRating(0);
         },
@@ -428,14 +429,15 @@ export default function MealDetailsPage({
                         variant="outline"
                         size="icon"
                         onClick={() => setQuantity(quantity + 1)}
-                        disabled={quantity >= meal?.stock}
+                        // ✅ FIX: use maxStock instead of meal?.stock
+                        disabled={quantity >= maxStock}
                       >
                         +
                       </Button>
                     </div>
                   </div>
                   <span className="text-sm text-muted-foreground">
-                    {meal?.stock} available
+                    {maxStock} available
                   </span>
                 </div>
               </CardContent>
@@ -486,7 +488,8 @@ export default function MealDetailsPage({
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Stock</p>
-                        <p className="font-medium">{meal?.stock} units</p>
+                        {/* ✅ FIX: use maxStock */}
+                        <p className="font-medium">{maxStock} units</p>
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Created</p>
