@@ -35,7 +35,8 @@ function NavButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <Button
+      variant={"default"}
       type="button"
       aria-label={ariaLabel}
       onClick={(e) => {
@@ -48,7 +49,6 @@ function NavButton({
         h-8 w-8 sm:h-10 sm:w-10
         rounded-full
         flex items-center justify-center
-        bg-white/90 hover:bg-white text-black
         backdrop-blur-sm
         shadow-lg hover:shadow-xl
         transition-all duration-200
@@ -56,7 +56,7 @@ function NavButton({
       `}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
