@@ -21,10 +21,10 @@ const MealsPage = async () => {
   return (
     <div>
       <MealLayout
-        meals={meals?.data}
-        categories={categories?.data}
-        cuisines={cuisines}
-        dietaries={dietaries}
+        meals={meals?.data || []}
+        categories={categories?.data || []}
+        cuisines={cuisines?.data || []}
+        dietaries={dietaries?.data || []}
       />
     </div>
   );

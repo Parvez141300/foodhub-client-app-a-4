@@ -39,7 +39,7 @@ const getAllOrQueryMeal = async (params?: GetMealsParams, options?: MealServiceO
         });
         const meals = await res.json();
 
-        return meals;
+        return meals as IPaginatedData<IMeal[]>;
 
     } catch (error) {
         console.log(error);

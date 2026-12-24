@@ -1,8 +1,8 @@
 import MealDetailsSkeleton from "@/components/modules/meals/MealDetailsSkeleton";
 import React from "react";
 
-const Loading = () => {
+const MealDetailsLoading = () => {
   return <MealDetailsSkeleton />;
 };
 
-export default Loading;
+export default MealDetailsLoading;

@@ -1,6 +1,5 @@
 "use client";
 import { getAllOrQueryMeal } from "@/actions/meal.action";
-import LoadingSpinner from "@/components/global/LoadingSpinner";
 import NoCuisineFound from "@/components/modules/dashboard/ManageCuisine/NoCuisineFound";
 import NoCategoryFound from "@/components/modules/dashboard/MangeCategory/NoCategoryFound";
 import NoDietaryFound from "@/components/modules/dashboard/MangeDietary/NoDietaryFound";
@@ -8,14 +7,17 @@ import { MealCard1 } from "@/components/modules/home/MealCard1";
 import NoMealsFound from "@/components/modules/home/NoMealsFound";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
+import { Field, FieldGroup, FieldLabel, FieldSet } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import {
   Select,
   SelectContent,
@@ -26,21 +28,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { FilterIcon, FunnelX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import React, { Suspense, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import MealLayoutPageSkeleton from "./MealLayoutPageSkeleton";
 
+// ---------- types ----------
 type MealCardType = {
   id: string;
   title: string;
@@ -50,23 +45,76 @@ type MealCardType = {
   is_available: boolean;
 };
 
-type CategoryType = {
-  id: string;
-  name: string;
+type CategoryType = { id: string; name: string };
+type CuisineType = { id: string; name: string };
+type DietaryType = { id: string; name: string };
+
+type PaginationState = {
+  currentPage: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
 };
 
-type CuisineType = {
-  id: string;
-  name: string;
+const DEFAULT_PAGINATION: PaginationState = {
+  currentPage: 1,
+  limit: 12,
+  totalItems: 0,
+  totalPages: 1,
 };
 
-type DietaryType = {
-  id: string;
-  name: string;
-};
+// ---------- combined sort options ----------
+const SORT_OPTIONS = [
+  {
+    value: "title_asc",
+    label: "A-Z (Title)",
+    sortBy: "title",
+    sortOrder: "asc",
+  },
+  {
+    value: "title_desc",
+    label: "Z-A (Title)",
+    sortBy: "title",
+    sortOrder: "desc",
+  },
+  {
+    value: "price_desc",
+    label: "High Price",
+    sortBy: "price",
+    sortOrder: "desc",
+  },
+  { value: "price_asc", label: "Low Price", sortBy: "price", sortOrder: "asc" },
+] as const;
+
+type SortValue = (typeof SORT_OPTIONS)[number]["value"];
+
+// ---------- pagination page-number builder ----------
+function getPageNumbers(
+  current: number,
+  total: number,
+): (number | "ellipsis")[] {
+  const pages: (number | "ellipsis")[] = [];
+
+  if (total <= 7) {
+    for (let i = 1; i <= total; i++) pages.push(i);
+    return pages;
+  }
+
+  pages.push(1);
+  if (current > 3) pages.push("ellipsis");
+
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let i = start; i <= end; i++) pages.push(i);
+
+  if (current < total - 2) pages.push("ellipsis");
+  pages.push(total);
+
+  return pages;
+}
 
 const MealLayout = ({
-  meals: initailMeals,
+  meals: initialMeals,
   categories,
   cuisines,
   dietaries,
@@ -76,41 +124,56 @@ const MealLayout = ({
   cuisines: CuisineType[];
   dietaries: DietaryType[];
 }) => {
-  const [meals, setMeals] = useState(initailMeals || []);
+  const [meals, setMeals] = useState(initialMeals || []);
   const [loading, setLoading] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string[]>([]);
   const [selectedCuisine, setSelectedCuisine] = useState<string[]>([]);
   const [selectedDietary, setSelectedDietary] = useState<string[]>([]);
-  const [sortOrder, setSortOrder] = useState("");
+  const [sortValue, setSortValue] = useState<SortValue | "">("");
   const [limit, setLimit] = useState("");
   const [value, setValue] = useState([0, 800]);
-  console.log("price range", value);
+  const [pagination, setPagination] =
+    useState<PaginationState>(DEFAULT_PAGINATION);
 
   const searchParams = useSearchParams();
-  const searched = searchParams.get("s");
 
+  const searched = searchParams.get("s");
   const category = searchParams.get("category");
   const cuisine = searchParams.get("cuisine");
   const dietery = searchParams.get("dietery");
+  const sort_by = searchParams.get("sort_by");
   const sort_order = searchParams.get("sort_order");
   const itemLimit = searchParams.get("limit");
+  const pageParam = searchParams.get("page");
   const minimumPrice = searchParams.get("minPrice");
   const maximumPrice = searchParams.get("maxPrice");
 
   const router = useRouter();
 
-  // first time render the url params to set in the state
+  // ------------------------------------------------------------
+  // Sync state from URL on first mount
+  // ------------------------------------------------------------
   useEffect(() => {
     if (category) setSelectedCategory(category.split(","));
     if (cuisine) setSelectedCuisine(cuisine.split(","));
     if (dietery) setSelectedDietary(dietery.split(","));
-    if (sort_order) setSortOrder(sort_order);
+
+    if (sort_by && sort_order) {
+      const match = SORT_OPTIONS.find(
+        (o) => o.sortBy === sort_by && o.sortOrder === sort_order,
+      );
+      if (match) setSortValue(match.value);
+    }
+
     if (itemLimit) setLimit(itemLimit);
     if (minimumPrice && maximumPrice)
       setValue([Number(minimumPrice), Number(maximumPrice)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // fetch meal when url changes
+  // ------------------------------------------------------------
+  // Fetch meals whenever URL params change
+  // ------------------------------------------------------------
   useEffect(() => {
     const fetchMeals = async () => {
       setLoading(true);
@@ -120,8 +183,10 @@ const MealLayout = ({
           category: "",
           cuisine: "",
           dietery: "",
+          sort_by: "",
           sort_order: "",
           limit: "",
+          page: "",
           minPrice: "",
           maxPrice: "",
         };
@@ -130,20 +195,54 @@ const MealLayout = ({
         if (category) queryObj.category = category;
         if (cuisine) queryObj.cuisine = cuisine;
         if (dietery) queryObj.dietery = dietery;
+        if (sort_by) queryObj.sort_by = sort_by;
         if (sort_order) queryObj.sort_order = sort_order;
         if (itemLimit) queryObj.limit = itemLimit;
+        if (pageParam) queryObj.page = pageParam;
         if (minimumPrice) queryObj.minPrice = minimumPrice;
         if (maximumPrice) queryObj.maxPrice = maximumPrice;
 
         const result = await getAllOrQueryMeal(queryObj);
-        console.log("searhed result meals", result);
+
         if (result?.data) {
-          setMeals(result?.data);
+          setMeals(result.data);
+
+          if (result.pagination) {
+            const p = result.pagination as {
+              currentPage?: number;
+              page?: number;
+              limit?: number;
+              totalItems?: number;
+              total?: number;
+              totalPages?: number;
+            };
+
+            const limitVal = p.limit ?? DEFAULT_PAGINATION.limit;
+            const totalItems = p.totalItems ?? p.total ?? result.data.length;
+            const totalPages =
+              p.totalPages ?? Math.max(1, Math.ceil(totalItems / limitVal));
+            const currentPage = p.currentPage ?? p.page ?? 1;
+
+            setPagination({
+              currentPage,
+              limit: limitVal,
+              totalItems,
+              totalPages,
+            });
+          } else {
+            setPagination({
+              ...DEFAULT_PAGINATION,
+              totalItems: result.data.length,
+              totalPages: 1,
+            });
+          }
         } else {
           setMeals([]);
+          setPagination(DEFAULT_PAGINATION);
         }
       } catch (error) {
         setMeals([]);
+        setPagination(DEFAULT_PAGINATION);
       } finally {
         setLoading(false);
       }
@@ -155,13 +254,17 @@ const MealLayout = ({
     category,
     cuisine,
     dietery,
+    sort_by,
     sort_order,
     itemLimit,
+    pageParam,
     minimumPrice,
     maximumPrice,
   ]);
 
-  // handle category change
+  // ------------------------------------------------------------
+  // Handlers
+  // ------------------------------------------------------------
   const handleCategoryChange = (categoryId: string, checked: boolean) => {
     if (checked) {
       setSelectedCategory([...selectedCategory, categoryId]);
@@ -170,7 +273,6 @@ const MealLayout = ({
     }
   };
 
-  // handle cuisine change
   const handleCuisineChange = (cuisineId: string, checked: boolean) => {
     if (checked) {
       setSelectedCuisine([...selectedCuisine, cuisineId]);
@@ -179,7 +281,6 @@ const MealLayout = ({
     }
   };
 
-  // handle ditary change
   const handleDietaryChange = (dietaryId: string, checked: boolean) => {
     if (checked) {
       setSelectedDietary([...selectedDietary, dietaryId]);
@@ -188,7 +289,27 @@ const MealLayout = ({
     }
   };
 
-  // handle apply filter
+  // ✅ NEW — sort dropdown → immediate URL update
+  const handleSortChange = (v: SortValue) => {
+    const opt = SORT_OPTIONS.find((o) => o.value === v);
+    if (!opt) return;
+    setSortValue(v);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("sort_by", opt.sortBy);
+    params.set("sort_order", opt.sortOrder);
+    params.set("page", "1"); // reset to page 1 on sort change
+    router.push(`/meals?${params.toString()}`);
+  };
+
+  // ✅ NEW — limit dropdown → immediate URL update
+  const handleLimitChange = (v: string) => {
+    setLimit(v);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("limit", v);
+    params.set("page", "1"); // reset to page 1 on limit change
+    router.push(`/meals?${params.toString()}`);
+  };
+
   const handleApplyFilters = () => {
     const params = new URLSearchParams();
 
@@ -199,67 +320,72 @@ const MealLayout = ({
       params.set("cuisine", selectedCuisine.join(","));
     if (selectedDietary.length > 0)
       params.set("dietery", selectedDietary.join(","));
-    if (sortOrder) {
-      params.set("sort_order", sortOrder);
+
+    if (sortValue) {
+      const opt = SORT_OPTIONS.find((o) => o.value === sortValue);
+      if (opt) {
+        params.set("sort_by", opt.sortBy);
+        params.set("sort_order", opt.sortOrder);
+      }
     } else {
-      params.set("sort_order", "desc");
-    }
-    if (limit) {
-      params.set("limit", limit);
-    } else {
-      params.set("limit", "9");
-    }
-    let minPrice = String(value[0]);
-    let maxPrice = String(value[1]);
-    if (value[0]) {
-      params.set("minPrice", minPrice);
-    } else {
-      params.set("minPrice", "0");
-    }
-    if (value[1]) {
-      params.set("maxPrice", maxPrice);
-    } else {
-      params.set("maxPrice", "800");
+      params.set("sort_by", "title");
+      params.set("sort_order", "asc");
     }
 
-    console.log("params", params.toString());
-    router.push(`/meals?${params}`);
+    params.set("limit", limit || "9");
+    params.set("page", "1");
+
+    params.set("minPrice", String(value[0] ?? 0));
+    params.set("maxPrice", String(value[1] ?? 800));
+
+    router.push(`/meals?${params.toString()}`);
   };
 
-  // handle reset filter
   const handleResetFilters = () => {
     setSelectedCategory([]);
     setSelectedCuisine([]);
     setSelectedDietary([]);
+    setSortValue("");
     setLimit("");
-    setSortOrder("");
-    const params = new URLSearchParams();
     setValue([0, 800]);
+
+    const params = new URLSearchParams();
     if (searched) params.set("s", searched);
     router.push(`/meals?${params.toString()}`);
   };
 
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || newPage > pagination.totalPages) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", String(newPage));
+    router.push(`/meals?${params.toString()}`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // ------------------------------------------------------------
+  // Render
+  // ------------------------------------------------------------
   return (
     <div className="flex gap-5">
-      {/* desktop filter left */}
+      {/* ---------- desktop filter (left) ---------- */}
       <aside className="hidden basis-1/4 md:flex md:flex-col gap-5">
         {/* categories */}
         <FieldSet className="gap-3">
           <h3 className="text-xl font-bold">Food Categories:</h3>
           <FieldGroup className="gap-3">
             {categories.length > 0 ? (
-              categories?.map((category) => (
-                <Field key={category?.id} orientation="horizontal">
+              categories.map((category) => (
+                <Field key={category.id} orientation="horizontal">
                   <Checkbox
-                    id={category?.id}
-                    name={category?.id}
-                    checked={selectedCategory.includes(category?.id)}
+                    id={category.id}
+                    name={category.id}
+                    checked={selectedCategory.includes(category.id)}
                     onCheckedChange={(checked) =>
-                      handleCategoryChange(category?.id, checked as boolean)
+                      handleCategoryChange(category.id, checked as boolean)
                     }
                   />
-                  <FieldLabel htmlFor={category?.id} className="font-normal">
-                    {category?.name}
+                  <FieldLabel htmlFor={category.id} className="font-normal">
+                    {category.name}
                   </FieldLabel>
                 </Field>
               ))
@@ -269,23 +395,24 @@ const MealLayout = ({
           </FieldGroup>
         </FieldSet>
         <Separator />
+
         {/* cuisines */}
         <FieldSet className="gap-3">
           <h3 className="text-xl font-bold">Food Cuisines:</h3>
           <FieldGroup className="gap-3">
             {cuisines.length > 0 ? (
-              cuisines?.map((cuisine) => (
-                <Field key={cuisine?.id} orientation="horizontal">
+              cuisines.map((cuisine) => (
+                <Field key={cuisine.id} orientation="horizontal">
                   <Checkbox
-                    id={cuisine?.id}
-                    name={cuisine?.id}
-                    checked={selectedCuisine.includes(cuisine?.id)}
+                    id={cuisine.id}
+                    name={cuisine.id}
+                    checked={selectedCuisine.includes(cuisine.id)}
                     onCheckedChange={(checked) =>
-                      handleCuisineChange(cuisine?.id, checked as boolean)
+                      handleCuisineChange(cuisine.id, checked as boolean)
                     }
                   />
-                  <FieldLabel htmlFor={cuisine?.id} className="font-normal">
-                    {cuisine?.name}
+                  <FieldLabel htmlFor={cuisine.id} className="font-normal">
+                    {cuisine.name}
                   </FieldLabel>
                 </Field>
               ))
@@ -295,23 +422,24 @@ const MealLayout = ({
           </FieldGroup>
         </FieldSet>
         <Separator />
-        {/* ditaries */}
+
+        {/* dietaries */}
         <FieldSet className="gap-3">
           <h3 className="text-xl font-bold">Food Dietaries:</h3>
           <FieldGroup className="gap-3">
             {dietaries.length > 0 ? (
-              dietaries?.map((dietary) => (
-                <Field key={dietary?.id} orientation="horizontal">
+              dietaries.map((dietary) => (
+                <Field key={dietary.id} orientation="horizontal">
                   <Checkbox
-                    id={dietary?.id}
-                    name={dietary?.id}
-                    checked={selectedDietary.includes(dietary?.id)}
+                    id={dietary.id}
+                    name={dietary.id}
+                    checked={selectedDietary.includes(dietary.id)}
                     onCheckedChange={(checked) =>
-                      handleDietaryChange(dietary?.id, checked as boolean)
+                      handleDietaryChange(dietary.id, checked as boolean)
                     }
                   />
-                  <FieldLabel htmlFor={dietary?.id} className="font-normal">
-                    {dietary?.name}
+                  <FieldLabel htmlFor={dietary.id} className="font-normal">
+                    {dietary.name}
                   </FieldLabel>
                 </Field>
               ))
@@ -321,6 +449,7 @@ const MealLayout = ({
           </FieldGroup>
         </FieldSet>
         <Separator />
+
         {/* price range */}
         <div className="flex w-full max-w-md flex-col gap-2">
           <Label htmlFor="slider">Price Range</Label>
@@ -337,7 +466,8 @@ const MealLayout = ({
           </div>
         </div>
         <Separator />
-        {/* apply or reset filters */}
+
+        {/* apply / reset */}
         <div className="flex items-center gap-2">
           <Button type="reset" onClick={handleResetFilters}>
             <FunnelX /> Reset
@@ -347,182 +477,174 @@ const MealLayout = ({
           </Button>
         </div>
       </aside>
+
+      {/* ---------- main content ---------- */}
       <main className="basis-full md:basis-3/4">
         {loading ? (
-          <LoadingSpinner />
+          <MealLayoutPageSkeleton />
         ) : (
           <>
-            <div className="flex justify-between items-center mb-5">
-              <div>
-                {/* mobile filter */}
-                <div className="flex flex-col md:hidden">
-                  <Sheet>
-                    <SheetTrigger asChild>
-                      <Button variant="outline" className="capitalize">
-                        <FilterIcon />
-                      </Button>
-                    </SheetTrigger>
-                    <SheetContent className="data-[side=bottom]:max-h-[50vh] data-[side=top]:max-h-[50vh]">
-                      <div className="no-scrollbar overflow-y-auto px-4 my-6 space-y-5">
-                        {/* categories */}
-                        <FieldSet className="gap-3">
-                          <h3 className="text-xl font-bold">
-                            Food Categories:
-                          </h3>
-                          <FieldGroup className="gap-3">
-                            {categories.length > 0 ? (
-                              categories?.map((category) => (
-                                <Field
-                                  key={category?.id}
-                                  orientation="horizontal"
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+              {/* mobile filter */}
+              <div className="flex flex-col md:hidden">
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button variant="outline" className="capitalize">
+                      <FilterIcon />
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent className="data-[side=bottom]:max-h-[50vh] data-[side=top]:max-h-[50vh]">
+                    <div className="no-scrollbar overflow-y-auto px-4 my-6 space-y-5">
+                      <FieldSet className="gap-3">
+                        <h3 className="text-xl font-bold">Food Categories:</h3>
+                        <FieldGroup className="gap-3">
+                          {categories.length > 0 ? (
+                            categories.map((category) => (
+                              <Field key={category.id} orientation="horizontal">
+                                <Checkbox
+                                  id={category.id}
+                                  name={category.id}
+                                  checked={selectedCategory.includes(
+                                    category.id,
+                                  )}
+                                  onCheckedChange={(checked) =>
+                                    handleCategoryChange(
+                                      category.id,
+                                      checked as boolean,
+                                    )
+                                  }
+                                />
+                                <FieldLabel
+                                  htmlFor={category.id}
+                                  className="font-normal"
                                 >
-                                  <Checkbox
-                                    id={category?.id}
-                                    name={category?.id}
-                                    checked={selectedCategory.includes(
-                                      category?.id,
-                                    )}
-                                    onCheckedChange={(checked) =>
-                                      handleCategoryChange(
-                                        category?.id,
-                                        checked as boolean,
-                                      )
-                                    }
-                                  />
-                                  <FieldLabel
-                                    htmlFor={category?.id}
-                                    className="font-normal"
-                                  >
-                                    {category?.name}
-                                  </FieldLabel>
-                                </Field>
-                              ))
-                            ) : (
-                              <NoCategoryFound />
-                            )}
-                          </FieldGroup>
-                        </FieldSet>
-                        <Separator />
-                        {/* cuisines */}
-                        <FieldSet className="gap-3">
-                          <h3 className="text-xl font-bold">Food Cuisines:</h3>
-                          <FieldGroup className="gap-3">
-                            {cuisines.length > 0 ? (
-                              cuisines?.map((cuisine) => (
-                                <Field
-                                  key={cuisine?.id}
-                                  orientation="horizontal"
+                                  {category.name}
+                                </FieldLabel>
+                              </Field>
+                            ))
+                          ) : (
+                            <NoCategoryFound />
+                          )}
+                        </FieldGroup>
+                      </FieldSet>
+                      <Separator />
+
+                      <FieldSet className="gap-3">
+                        <h3 className="text-xl font-bold">Food Cuisines:</h3>
+                        <FieldGroup className="gap-3">
+                          {cuisines.length > 0 ? (
+                            cuisines.map((cuisine) => (
+                              <Field key={cuisine.id} orientation="horizontal">
+                                <Checkbox
+                                  id={cuisine.id}
+                                  name={cuisine.id}
+                                  checked={selectedCuisine.includes(cuisine.id)}
+                                  onCheckedChange={(checked) =>
+                                    handleCuisineChange(
+                                      cuisine.id,
+                                      checked as boolean,
+                                    )
+                                  }
+                                />
+                                <FieldLabel
+                                  htmlFor={cuisine.id}
+                                  className="font-normal"
                                 >
-                                  <Checkbox
-                                    id={cuisine?.id}
-                                    name={cuisine?.id}
-                                    checked={selectedCuisine.includes(
-                                      cuisine?.id,
-                                    )}
-                                    onCheckedChange={(checked) =>
-                                      handleCuisineChange(
-                                        cuisine?.id,
-                                        checked as boolean,
-                                      )
-                                    }
-                                  />
-                                  <FieldLabel
-                                    htmlFor={cuisine?.id}
-                                    className="font-normal"
-                                  >
-                                    {cuisine?.name}
-                                  </FieldLabel>
-                                </Field>
-                              ))
-                            ) : (
-                              <NoCuisineFound />
-                            )}
-                          </FieldGroup>
-                        </FieldSet>
-                        <Separator />
-                        {/* ditaries */}
-                        <FieldSet className="gap-3">
-                          <h3 className="text-xl font-bold">Food Dietaries:</h3>
-                          <FieldGroup className="gap-3">
-                            {dietaries.length > 0 ? (
-                              dietaries?.map((dietary) => (
-                                <Field
-                                  key={dietary?.id}
-                                  orientation="horizontal"
+                                  {cuisine.name}
+                                </FieldLabel>
+                              </Field>
+                            ))
+                          ) : (
+                            <NoCuisineFound />
+                          )}
+                        </FieldGroup>
+                      </FieldSet>
+                      <Separator />
+
+                      <FieldSet className="gap-3">
+                        <h3 className="text-xl font-bold">Food Dietaries:</h3>
+                        <FieldGroup className="gap-3">
+                          {dietaries.length > 0 ? (
+                            dietaries.map((dietary) => (
+                              <Field key={dietary.id} orientation="horizontal">
+                                <Checkbox
+                                  id={dietary.id}
+                                  name={dietary.id}
+                                  checked={selectedDietary.includes(dietary.id)}
+                                  onCheckedChange={(checked) =>
+                                    handleDietaryChange(
+                                      dietary.id,
+                                      checked as boolean,
+                                    )
+                                  }
+                                />
+                                <FieldLabel
+                                  htmlFor={dietary.id}
+                                  className="font-normal"
                                 >
-                                  <Checkbox
-                                    id={dietary?.id}
-                                    name={dietary?.id}
-                                    checked={selectedDietary.includes(
-                                      dietary?.id,
-                                    )}
-                                    onCheckedChange={(checked) =>
-                                      handleDietaryChange(
-                                        dietary?.id,
-                                        checked as boolean,
-                                      )
-                                    }
-                                  />
-                                  <FieldLabel
-                                    htmlFor={dietary?.id}
-                                    className="font-normal"
-                                  >
-                                    {dietary?.name}
-                                  </FieldLabel>
-                                </Field>
-                              ))
-                            ) : (
-                              <NoDietaryFound />
-                            )}
-                          </FieldGroup>
-                        </FieldSet>
-                        <Separator />
-                        {/* price range */}
-                        <div className="flex w-full max-w-md flex-col gap-2">
-                          <Label htmlFor="slider">Price Range</Label>
-                          <Slider
-                            id="slider"
-                            max={10000}
-                            min={0}
-                            onValueChange={setValue}
-                            value={value}
-                          />
-                          <div className="flex items-center justify-between text-sm text-muted-foreground">
-                            <span>{value[0]}tk</span>
-                            <span>{value[1]}tk</span>
-                          </div>
-                        </div>
-                        <Separator />
-                        {/* apply or reset filters */}
-                        <div className="flex items-center gap-2">
-                          <Button type="reset" onClick={handleResetFilters}>
-                            <FunnelX /> Reset
-                          </Button>
-                          <Button type="submit" onClick={handleApplyFilters}>
-                            <FilterIcon /> Apply Filters
-                          </Button>
+                                  {dietary.name}
+                                </FieldLabel>
+                              </Field>
+                            ))
+                          ) : (
+                            <NoDietaryFound />
+                          )}
+                        </FieldGroup>
+                      </FieldSet>
+                      <Separator />
+
+                      <div className="flex w-full max-w-md flex-col gap-2">
+                        <Label htmlFor="mobile-slider">Price Range</Label>
+                        <Slider
+                          id="mobile-slider"
+                          max={10000}
+                          min={0}
+                          onValueChange={setValue}
+                          value={value}
+                        />
+                        <div className="flex items-center justify-between text-sm text-muted-foreground">
+                          <span>{value[0]}tk</span>
+                          <span>{value[1]}tk</span>
                         </div>
                       </div>
-                    </SheetContent>
-                  </Sheet>
-                </div>
+                      <Separator />
+
+                      <div className="flex items-center gap-2">
+                        <Button type="reset" onClick={handleResetFilters}>
+                          <FunnelX /> Reset
+                        </Button>
+                        <Button type="submit" onClick={handleApplyFilters}>
+                          <FilterIcon /> Apply Filters
+                        </Button>
+                      </div>
+                    </div>
+                  </SheetContent>
+                </Sheet>
               </div>
-              <div className="flex items-center gap-2">
-                {/* order by */}
-                <Select value={sortOrder} onValueChange={setSortOrder}>
+
+              <div className="flex items-center gap-2 ml-auto">
+                {/* ✅ FIXED — sort dropdown navigates immediately */}
+                <Select
+                  value={sortValue}
+                  onValueChange={(v) => handleSortChange(v as SortValue)}
+                >
                   <SelectTrigger className="w-full max-w-48">
-                    <SelectValue placeholder="Order By" />
+                    <SelectValue placeholder="Sort By" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectLabel>Order By</SelectLabel>
-                      <SelectItem value="asc">Accending</SelectItem>
-                      <SelectItem value="desc">Deaccending</SelectItem>
+                      <SelectLabel>Sort By</SelectLabel>
+                      {SORT_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                {/* limit per page */}
-                <Select value={limit} onValueChange={setLimit}>
+
+                {/* ✅ FIXED — limit dropdown navigates immediately */}
+                <Select value={limit} onValueChange={handleLimitChange}>
                   <SelectTrigger className="w-full max-w-48">
                     <SelectValue placeholder="Show" />
                   </SelectTrigger>
@@ -537,12 +659,92 @@ const MealLayout = ({
                 </Select>
               </div>
             </div>
-            {meals?.length === 0 && <NoMealsFound />}
+
+            {/* empty state */}
+            {meals.length === 0 && <NoMealsFound />}
+
+            {/* grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {meals.map((meal: any) => (
                 <MealCard1 key={meal?.id} meal={meal} />
               ))}
             </div>
+
+            {/* pagination */}
+            {meals.length > 0 && pagination.totalPages >= 1 && (
+              <div className="mt-8 space-y-3">
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        href="#"
+                        aria-disabled={
+                          pagination.currentPage <= 1 ? "true" : undefined
+                        }
+                        className={
+                          pagination.currentPage <= 1
+                            ? "pointer-events-none opacity-50"
+                            : ""
+                        }
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handlePageChange(pagination.currentPage - 1);
+                        }}
+                      />
+                    </PaginationItem>
+
+                    {getPageNumbers(
+                      pagination.currentPage,
+                      pagination.totalPages,
+                    ).map((p, idx) =>
+                      p === "ellipsis" ? (
+                        <PaginationItem key={`ellipsis-${idx}`}>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      ) : (
+                        <PaginationItem key={p}>
+                          <PaginationLink
+                            href="#"
+                            isActive={p === pagination.currentPage}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handlePageChange(p);
+                            }}
+                          >
+                            {p}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ),
+                    )}
+
+                    <PaginationItem>
+                      <PaginationNext
+                        href="#"
+                        aria-disabled={
+                          pagination.currentPage >= pagination.totalPages
+                            ? "true"
+                            : undefined
+                        }
+                        className={
+                          pagination.currentPage >= pagination.totalPages
+                            ? "pointer-events-none opacity-50"
+                            : ""
+                        }
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handlePageChange(pagination.currentPage + 1);
+                        }}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+
+                <p className="text-center text-sm text-muted-foreground">
+                  Page {pagination.currentPage} of {pagination.totalPages} ·{" "}
+                  {pagination.totalItems} total meals
+                </p>
+              </div>
+            )}
           </>
         )}
       </main>
