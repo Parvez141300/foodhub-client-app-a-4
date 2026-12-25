@@ -37,7 +37,7 @@ const getUserCompare = async (
     if (sessionId) params.set("session_id", sessionId);
     const qs = params.toString();
 
-    const result = httpClient.get<IPaginatedData<ICompare>>(
+    const result = await httpClient.get<IPaginatedData<ICompare>>(
         `${BACKEND_URL}/api/compare${qs ? `?${qs}` : ""}`
     );
 
@@ -56,7 +56,7 @@ const deleteCompareItem = async ({
     mealId: string;
     sessionId?: string;
 }) => {
-    const result = httpClient.delete(`${BACKEND_URL}/api/compare/${compareId}`, {
+    const result = await httpClient.delete(`${BACKEND_URL}/api/compare/${compareId}`, {
         meal_id: mealId,
         ...(sessionId ? { session_id: sessionId } : {}),
     });
@@ -74,7 +74,7 @@ const mergeGuestCompare = async ({
     userId: string;
     sessionId: string;
 }) => {
-    const result = httpClient.post(`${BACKEND_URL}/api/compare/merge`, {
+    const result = await httpClient.post(`${BACKEND_URL}/api/compare/merge`, {
         user_id: userId,
         session_id: sessionId,
     });
