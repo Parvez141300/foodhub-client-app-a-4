@@ -60,7 +60,7 @@ export const createCompareWithCompareItem = async ({
 
     // Logged in → send user_id
     if (user) {
-        return compareService.createCompare({
+        return await compareService.createCompare({
             userId: user.id,
             mealId,
         });
@@ -68,7 +68,7 @@ export const createCompareWithCompareItem = async ({
 
     // Guest → get or create cookie, send session_id
     const sessionId = await getOrCreateGuestSessionId();
-    return compareService.createCompare({ sessionId, mealId });
+    return await compareService.createCompare({ sessionId, mealId });
 };
 
 // ============================================================
@@ -80,7 +80,7 @@ export const getUserCompare = async (queryString?: string) => {
 
     // Logged in → backend reads user_id from auth (or from query — either works)
     if (user) {
-        return compareService.getUserCompare(queryString);
+        return await compareService.getUserCompare(queryString);
     }
 
     // Guest → only hit backend if a session cookie exists
@@ -93,7 +93,7 @@ export const getUserCompare = async (queryString?: string) => {
         };
     }
 
-    return compareService.getUserCompare(queryString, sessionId);
+    return await compareService.getUserCompare(queryString, sessionId);
 };
 
 // ============================================================
