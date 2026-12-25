@@ -66,9 +66,9 @@ export function MealCard1({ meal }: { meal: IMeal }) {
   // ADD TO CART
   // ============================================================
   const { mutate: addToCartMutation, isPending: cartLoading } = useMutation({
-    mutationFn: (mealId: string) => {
+    mutationFn: async (mealId: string) => {
       if (!userData?.id) throw new Error("User not logged in");
-      return createCartWithCartItem({
+      return await createCartWithCartItem({
         userId: userData.id,
         mealId,
         quantity: 1,
