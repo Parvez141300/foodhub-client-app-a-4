@@ -1,6 +1,12 @@
 "use client";
 
-import { GitCompare, Heart, Menu, SearchIcon, ShoppingCart } from "lucide-react";
+import {
+  GitCompare,
+  Heart,
+  Menu,
+  SearchIcon,
+  ShoppingCart,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -213,13 +219,21 @@ const Navbar1 = ({
                 <div className="flex gap-2">
                   {/* theme switch */}
                   <ModeToggle />
+
+                  {/* compare */}
+                  <Button variant={"outline"} className="rounded-full w-8 h-8">
+                    <Link href={"/customer-dashboard/my-wishlist"}>
+                      <GitCompare className="w-5 h-5" />
+                    </Link>
+                  </Button>
+
                   {loading ? (
                     <LoadingCircleSpinner />
                   ) : session?.user ? (
                     <>
                       {session?.user.role === Roles.CUSTOMER && (
                         <>
-                        {/* cart */}
+                          {/* cart */}
                           <Button
                             variant={"outline"}
                             className="w-8 h-8 rounded-full"
@@ -235,15 +249,6 @@ const Navbar1 = ({
                           >
                             <Link href={"/customer-dashboard/my-wishlist"}>
                               <Heart className="w-5 h-5" />
-                            </Link>
-                          </Button>
-                          {/* compare */}
-                          <Button
-                            variant={"outline"}
-                            className="rounded-full w-8 h-8"
-                          >
-                            <Link href={"/customer-dashboard/my-wishlist"}>
-                              <GitCompare className="w-5 h-5" />
                             </Link>
                           </Button>
                         </>
@@ -328,6 +333,17 @@ const Navbar1 = ({
 
                   <div className="flex justify-between items-center">
                     <ModeToggle />
+
+                    {/* compare */}
+                    <Button
+                      variant={"outline"}
+                      className="rounded-full w-8 h-8"
+                    >
+                      <Link href={"/customer-dashboard/my-wishlist"}>
+                        <GitCompare className="w-5 h-5" />
+                      </Link>
+                    </Button>
+                    
                     {loading ? (
                       <LoadingCircleSpinner />
                     ) : session?.user ? (
