@@ -3,6 +3,10 @@
 import { createCartWithCartItem } from "@/actions/cart.action";
 import { getCurrentUser } from "@/actions/user.action";
 import { createWishList } from "@/actions/wishlist.action";
+import {
+  createCompareWithCompareItem,
+  getUserCompare,
+} from "@/actions/compare.action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +22,7 @@ import { IMeal } from "@/types/meal.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BadgeCheck,
+  Check,
   Eye,
   GitCompareArrows,
   Heart,
@@ -41,19 +46,28 @@ export function MealCard1({ meal }: { meal: IMeal }) {
       const session = await getCurrentUser();
       return session?.user ?? null;
     },
-    staleTime: 5 * 60 * 1000, // 5 min — matches the rest of the app
+    staleTime: 5 * 60 * 1000,
   });
+
+  // ============================================================
+  // COMPARE — check if this meal is already in the list
+  // ============================================================
+  const { data: compareData } = useQuery({
+    queryKey: ["user-compare"],
+    queryFn: () => getUserCompare(),
+    staleTime: 60 * 1000,
+  });
+
+  const compare = compareData?.data ?? null;
+  const isInCompare =
+    compare?.compareItems?.some((item: any) => item.meal_id === meal.id) ??
+    false;
 
   // ============================================================
   // ROLE / STATE DERIVATIONS
   // ============================================================
   const isCustomer = userData?.role === Roles.CUSTOMER;
 
-  // "Can the current viewer purchase this meal?"
-  // false when: not logged in · not a customer · out of stock
-  const canPurchase = !!userData && isCustomer && meal.is_available;
-
-  // Human-readable reason shown as a tooltip on the disabled buttons
   const purchaseBlockReason = !meal.is_available
     ? "This meal is out of stock"
     : !userData
@@ -93,7 +107,6 @@ export function MealCard1({ meal }: { meal: IMeal }) {
   });
 
   const handleAddToCart = (mealId: string) => {
-    // Safety-net guards (in case a click somehow bypasses the disabled state)
     if (!userData) {
       toast.error("User Need to login to add to cart");
       return;
@@ -150,6 +163,45 @@ export function MealCard1({ meal }: { meal: IMeal }) {
   };
 
   // ============================================================
+  // ADD TO COMPARE  ✅ NEW
+  // ============================================================
+  const { mutate: addToCompareMutation, isPending: compareLoading } =
+    useMutation({
+      // No user guard needed — the server action handles guest via session cookie
+      mutationFn: (mealId: string) => createCompareWithCompareItem({ mealId }),
+      onMutate: () => ({ toastId: toast.loading("Adding to compare") }),
+      onSuccess: (result, _mealId, context) => {
+        if (result?.id) {
+          toast.success(`Added ${meal?.title} to compare`, {
+            id: context?.toastId,
+          });
+          queryClient.invalidateQueries({ queryKey: ["user-compare"] });
+        } else {
+          toast.error("Failed to add to compare", {
+            id: context?.toastId,
+          });
+        }
+      },
+      onError: (error: any, _mealId, context) => {
+        toast.error(error?.message ?? "Failed to add to compare", {
+          id: context?.toastId,
+        });
+      },
+    });
+
+  const handleAddToCompare = (mealId: string) => {
+    // Already in compare → friendly message, don't fire a redundant request
+    if (isInCompare) {
+      toast.info("This meal is already in your compare list", {
+        description:
+          "Remove it from the compare page if you want to change items.",
+      });
+      return;
+    }
+    addToCompareMutation(mealId);
+  };
+
+  // ============================================================
   // RENDER
   // ============================================================
   return (
@@ -194,8 +246,6 @@ export function MealCard1({ meal }: { meal: IMeal }) {
         >
           {/* ----- Add to Cart ----- */}
           {purchaseBlockReason ? (
-            // Wrapped in span so title tooltip works cross-browser
-            // (disabled buttons don't fire pointer events reliably)
             <span title={purchaseBlockReason} className="inline-flex">
               <Button
                 aria-label="Add to cart"
@@ -242,18 +292,33 @@ export function MealCard1({ meal }: { meal: IMeal }) {
             </Button>
           )}
 
-          {/* ----- Compare (unchanged) ----- */}
+          {/* ----- Compare  ✅ NOW WIRED ----- */}
           <Button
-            asChild
-            className="rounded-full w-10 h-10 hover:bg-primary hover:text-secondary duration-500"
-            variant={isHovered ? "secondary" : "default"}
+            aria-label={isInCompare ? "Already in compare" : "Add to compare"}
+            title={
+              isInCompare ? "Already in your compare list" : "Add to compare"
+            }
+            onClick={() => handleAddToCompare(meal?.id)}
+            className={cn(
+              "rounded-full w-10 h-10 duration-500",
+              isInCompare
+                ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                : "hover:bg-primary hover:text-secondary",
+            )}
+            variant={
+              isInCompare ? "default" : isHovered ? "secondary" : "default"
+            }
+            disabled={compareLoading}
           >
-            <Link href="#" aria-label="Compare">
+            {/* checkmark when already in compare; icon otherwise */}
+            {isInCompare ? (
+              <Check className="w-5 h-5" />
+            ) : (
               <GitCompareArrows className="w-5 h-5" />
-            </Link>
+            )}
           </Button>
 
-          {/* ----- View (unchanged) ----- */}
+          {/* ----- View ----- */}
           <Button
             asChild
             className="rounded-full w-10 h-10 hover:bg-primary hover:text-secondary duration-500"
@@ -277,7 +342,6 @@ export function MealCard1({ meal }: { meal: IMeal }) {
         </Badge>
       </CardHeader>
 
-      {/* Tags: min height keeps cards aligned when a meal has none */}
       <CardContent className="flex min-h-5 flex-wrap gap-1.5">
         {meal?.tags?.slice(0, 3).map((tag) => (
           <Badge key={tag} variant="outline" className="capitalize">
