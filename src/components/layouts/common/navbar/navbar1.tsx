@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Menu, SearchIcon, ShoppingCart } from "lucide-react";
+import { GitCompare, Heart, Menu, SearchIcon, ShoppingCart } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -219,6 +219,16 @@ const Navbar1 = ({
                     <>
                       {session?.user.role === Roles.CUSTOMER && (
                         <>
+                        {/* cart */}
+                          <Button
+                            variant={"outline"}
+                            className="w-8 h-8 rounded-full"
+                          >
+                            <Link href={"/customer-dashboard/my-cart"}>
+                              <ShoppingCart className="w-5 h-5" />
+                            </Link>
+                          </Button>
+                          {/* wishlist */}
                           <Button
                             variant={"outline"}
                             className="rounded-full w-8 h-8"
@@ -227,13 +237,13 @@ const Navbar1 = ({
                               <Heart className="w-5 h-5" />
                             </Link>
                           </Button>
-
+                          {/* compare */}
                           <Button
                             variant={"outline"}
-                            className="w-8 h-8 rounded-full"
+                            className="rounded-full w-8 h-8"
                           >
-                            <Link href={"/customer-dashboard/my-cart"}>
-                              <ShoppingCart className="w-5 h-5" />
+                            <Link href={"/customer-dashboard/my-wishlist"}>
+                              <GitCompare className="w-5 h-5" />
                             </Link>
                           </Button>
                         </>

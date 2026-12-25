@@ -11,6 +11,7 @@ import {
   CircleCheck,
   CircleX,
   Clock,
+  GitCompare,
   Heart,
   Minus,
   Plus,
@@ -393,7 +394,7 @@ export default function MealDetails({ id }: { id: string }) {
                   Buy now
                 </Button>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <Button
                   variant="outline"
                   disabled={addToWishlist.isPending}
@@ -404,6 +405,10 @@ export default function MealDetails({ id }: { id: string }) {
                 >
                   <Heart />
                   Wishlist
+                </Button>
+                <Button variant="outline">
+                  <GitCompare />
+                  Compare
                 </Button>
                 <Button variant="outline" onClick={handleShare}>
                   <Share2 />
