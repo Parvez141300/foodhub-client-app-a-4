@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useForm } from "@tanstack/react-form";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import * as z from "zod";
 
@@ -25,28 +26,22 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupText,
-  InputGroupTextarea,
-} from "@/components/ui/input-group";
-
-import divisionData from "@/data/bangladesh-divisions-districts.json";
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import Link from "next/link";
+import { BaggageClaim } from "lucide-react";
+
+import divisionData from "@/data/bangladesh-divisions-districts.json";
 import { getCurrentUser } from "@/actions/user.action";
 import { getUserCart } from "@/actions/cart.action";
-import { BaggageClaim } from "lucide-react";
-import { Separator } from "@/components/ui/separator";
-import Link from "next/link";
-import LoadingCircleSpinner from "@/components/global/LoadingCircleSpinner";
 import { createUserOrder } from "@/actions/order.action";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import LoadingCircleSpinner from "@/components/global/LoadingCircleSpinner";
 
 const formSchema = z.object({
   name: z.string().min(5, "name must be at least 5 characters."),
@@ -62,56 +57,78 @@ const formSchema = z.object({
 export function CheckoutForm() {
   const [selectedDivision, setSelectedDivision] = React.useState("");
   const [districts, setDistricts] = React.useState<string[]>([]);
-  const [userData, setUserData] = React.useState<any>(null);
-  const [orderData, setOrderData] = React.useState<any>(null);
-  const [loading, setLoading] = React.useState(true);
-  const [orderLoading, setOrderLoading] = React.useState(false);
-  console.log("order data", orderData);
+  const queryClient = useQueryClient();
 
-  const orderSubtotal = orderData?.cartItems.reduce(
-    (acc: number, curr: any) => curr.quantity * curr.meal.price + acc,
-    0,
-  );
+  // ============================================================
+  // QUERIES
+  // ============================================================
 
-  React.useEffect(() => {
-    setLoading(true);
-    const fetchData = async () => {
-      try {
-        const session = await getCurrentUser();
-        const userInfo = session?.user;
-        if (userInfo) {
-          setUserData(userInfo);
-        } else {
-          setUserData(null);
-        }
-        const cart = await getUserCart(userInfo?.id);
-        const cartInfo = cart[0];
-        if (cartInfo) {
-          setOrderData(cartInfo);
-        } else {
-          setOrderData(null);
-        }
-      } catch (error) {
-        setLoading(false);
-      } finally {
-        setLoading(false);
+  const { data: userData, isLoading: userLoading } = useQuery({
+    queryKey: ["current-user"],
+    queryFn: async () => (await getCurrentUser())?.user ?? null,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: cartData, isLoading: cartLoading } = useQuery({
+    queryKey: ["user-cart"],
+    queryFn: () => getUserCart(userData!.id),
+    enabled: !!userData?.id,
+    staleTime: 60 * 1000,
+  });
+
+  // ✅ FIX — cartData.data IS the ICart object (not an array)
+  //    Shape: { data: { id, user_id, cartItems: [...] }, pagination: {...} }
+  const orderData = cartData?.data ?? null;
+
+  const loading = userLoading || cartLoading;
+
+  const orderSubtotal =
+    orderData?.cartItems?.reduce(
+      (acc: number, curr: any) => curr.quantity * curr.meal.price + acc,
+      0,
+    ) ?? 0;
+
+  // ============================================================
+  // MUTATION — place order
+  // ============================================================
+
+  const createOrderMutation = useMutation({
+    mutationFn: createUserOrder,
+    onMutate: () => ({ toastId: toast.loading("Processing Checkout") }),
+    onSuccess: (result: any, _vars, ctx) => {
+      if (result?.id) {
+        toast.success("Successfully ordered", { id: ctx?.toastId });
+        queryClient.invalidateQueries({ queryKey: ["user-cart"] });
+        queryClient.invalidateQueries({ queryKey: ["cart"] });
+        queryClient.invalidateQueries({ queryKey: ["user-orders"] });
+      } else {
+        toast.error("Failed to order", { id: ctx?.toastId });
       }
-    };
+    },
+    onError: (error: any, _vars, ctx) => {
+      toast.error(error?.message || "Failed to order", {
+        id: ctx?.toastId,
+      });
+    },
+  });
 
-    fetchData();
-  }, []);
-
-  //   after selection of division then set district
+  // ============================================================
+  // District sync
+  // ============================================================
   React.useEffect(() => {
     if (selectedDivision) {
       const division = divisionData.divisions.find(
         (div) => div.name === selectedDivision,
       );
-
       setDistricts(division?.districts || []);
+    } else {
+      setDistricts([]);
     }
   }, [selectedDivision]);
 
+  // ============================================================
+  // FORM
+  // ============================================================
   const form = useForm({
     defaultValues: {
       name: "",
@@ -127,34 +144,28 @@ export function CheckoutForm() {
       onSubmit: formSchema,
     },
     onSubmit: async ({ value }) => {
-      setOrderLoading(true);
-      const toastId = toast.loading("Processing Checkout");
-      try {
-        if (orderData?.cartItems.length === 0) {
-          return toast.error("There are not cart data to order", {
-            id: toastId,
-          });
-        }
-        const orderObject = {
-          ...value,
-          user_id: userData?.id,
-          cartItems: [...orderData?.cartItems],
-        };
-        console.log("order object", orderObject);
-        const result = await createUserOrder(orderObject);
-        if (result?.id) {
-          toast.success("Successfully ordered", { id: toastId });
-        } else {
-          toast.error("Failed to order", { id: toastId });
-        }
-      } catch (error: any) {
-        toast.error(error.message, { id: toastId });
-      } finally {
-        setOrderLoading(false);
+      if (!orderData?.cartItems?.length) {
+        return toast.error("There are no cart items to order");
       }
+      if (!userData?.id) {
+        return toast.error("Please log in to place an order");
+      }
+
+      const orderObject = {
+        ...value,
+        user_id: userData.id,
+        cartItems: [...orderData.cartItems],
+      };
+
+      createOrderMutation.mutate(orderObject as any);
     },
   });
 
+  const orderLoading = createOrderMutation.isPending;
+
+  // ============================================================
+  // RENDER
+  // ============================================================
   return (
     <div className="flex flex-col lg:flex-row gap-5">
       <Card className="lg:basis-2/3">
@@ -176,7 +187,6 @@ export function CheckoutForm() {
             <FieldGroup>
               {/* name & phone */}
               <div className="flex flex-col md:flex-row items-center gap-7">
-                {/* name field */}
                 <form.Field
                   name="name"
                   children={(field) => {
@@ -201,7 +211,6 @@ export function CheckoutForm() {
                     );
                   }}
                 />
-                {/* phone field */}
                 <form.Field
                   name="phone"
                   children={(field) => {
@@ -227,7 +236,8 @@ export function CheckoutForm() {
                   }}
                 />
               </div>
-              {/* division field */}
+
+              {/* division */}
               <form.Field
                 name="division"
                 children={(field) => {
@@ -262,7 +272,8 @@ export function CheckoutForm() {
                   );
                 }}
               />
-              {/* district field */}
+
+              {/* district */}
               <form.Field
                 name="district"
                 children={(field) => {
@@ -297,7 +308,8 @@ export function CheckoutForm() {
                   );
                 }}
               />
-              {/* thana field */}
+
+              {/* thana */}
               <form.Field
                 name="thana"
                 children={(field) => {
@@ -322,7 +334,8 @@ export function CheckoutForm() {
                   );
                 }}
               />
-              {/* area field */}
+
+              {/* area */}
               <form.Field
                 name="area"
                 children={(field) => {
@@ -347,7 +360,8 @@ export function CheckoutForm() {
                   );
                 }}
               />
-              {/* street field */}
+
+              {/* street */}
               <form.Field
                 name="street"
                 children={(field) => {
@@ -369,7 +383,8 @@ export function CheckoutForm() {
                   );
                 }}
               />
-              {/* postal code field */}
+
+              {/* postal code */}
               <form.Field
                 name="postal_code"
                 children={(field) => {
@@ -402,6 +417,7 @@ export function CheckoutForm() {
               onClick={() => {
                 form.reset();
                 setDistricts([]);
+                setSelectedDivision("");
               }}
             >
               Reset
@@ -409,6 +425,7 @@ export function CheckoutForm() {
           </Field>
         </CardFooter>
       </Card>
+
       <Card className="lg:basis-1/3">
         <CardHeader>
           <CardTitle className="mb-5">Your Order</CardTitle>
@@ -416,6 +433,13 @@ export function CheckoutForm() {
         </CardHeader>
         {loading ? (
           <LoadingCircleSpinner />
+        ) : !orderData?.cartItems?.length ? (
+          <CardContent className="py-8 text-center text-muted-foreground">
+            Your cart is empty.{" "}
+            <Link href="/meals" className="text-primary hover:underline">
+              Browse meals
+            </Link>
+          </CardContent>
         ) : (
           <>
             <CardContent className="space-y-5">
@@ -423,7 +447,7 @@ export function CheckoutForm() {
                 <span className="font-semibold">Meal</span>
                 <span className="font-semibold">Regular Price</span>
               </div>
-              {orderData?.cartItems.map((item: any) => (
+              {orderData.cartItems.map((item: any) => (
                 <div
                   key={item?.id}
                   className="flex justify-between items-center"
@@ -437,7 +461,7 @@ export function CheckoutForm() {
                 <span className="font-semibold">Meal</span>
                 <span className="font-semibold">Sub Total</span>
               </div>
-              {orderData?.cartItems.map((item: any) => (
+              {orderData.cartItems.map((item: any) => (
                 <div
                   key={item?.id}
                   className="flex justify-between items-center"
@@ -464,6 +488,7 @@ export function CheckoutForm() {
                 <span>{orderSubtotal + 0}</span>
               </div>
               <Separator />
+
               {/* payment system */}
               <RadioGroup defaultValue="plus" className="max-w-sm">
                 <FieldLabel htmlFor="plus-plan">
@@ -482,19 +507,20 @@ export function CheckoutForm() {
                     <FieldContent>
                       <FieldTitle>Cash On Delivery</FieldTitle>
                       <FieldDescription>
-                        For growing businesses.
+                        Pay when you receive your order.
                       </FieldDescription>
                     </FieldContent>
                     <RadioGroupItem value="pro" id="pro-plan" />
                   </Field>
                 </FieldLabel>
               </RadioGroup>
+
               <CardDescription>
                 Your personal data will be used to process your order, support
                 your experience throughout this website, and for other purposes
                 described in our{" "}
                 <Link
-                  href={"/terms-and-conditions"}
+                  href="/terms-and-conditions"
                   className="hover:underline text-primary"
                 >
                   Terms and Conditions
