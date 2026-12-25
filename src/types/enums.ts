@@ -5,19 +5,19 @@ export enum UserRole {
   RIDER = "RIDER",
 }
 
-export enum Order_Status {
+export enum OrderStatus {
   PENDING = "PENDING",
   PROCESSING = "PROCESSING",
   DELIVERED = "DELIVERED",
   CANCELLED = "CANCELLED",
 }
 
-export enum Payment_Gateway {
+export enum PaymentGateway {
   CASH_ON_DELIVERY = "CASH_ON_DELIVERY",
   SSLCOMMERZ = "SSLCOMMERZ",
 }
 
-export enum Payment_Status {
+export enum PaymentStatus {
   PENDING = "PENDING",
   SUCCESS = "SUCCESS",
   FAILED = "FAILED",
@@ -26,24 +26,24 @@ export enum Payment_Status {
   PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED",
 }
 
-export enum Discount_Type {
+export enum DiscountType {
   PERCENTAGE = "PERCENTAGE",
   FIXED = "FIXED",
 }
 
-export enum Link_Type {
+export enum LinkType {
   MEAL = "MEAL",
   CATEGORY = "CATEGORY",
   COUPON = "COUPON",
   URL = "URL",
 }
 
-export enum Slide_Type {
+export enum SlideType {
   HERO = "HERO",
   PROMO = "PROMO",
 }
 
-export enum Delivery_Status {
+export enum DeliveryStatus {
   SEARCHING_RIDER = "SEARCHING_RIDER",
   ASSIGNED = "ASSIGNED",
   PICKED_UP = "PICKED_UP",
@@ -51,39 +51,39 @@ export enum Delivery_Status {
   CANCELLED = "CANCELLED",
 }
 
-export enum Transaction_Type {
+export enum TransactionType {
   ORDER_EARNING = "ORDER_EARNING",
   PLATFORM_FEE = "PLATFORM_FEE",
   WITHDRAWAL = "WITHDRAWAL",
   REFUND = "REFUND",
 }
 
-export enum Transaction_Status {
+export enum TransactionStatus {
   PENDING = "PENDING",
   COMPLETED = "COMPLETED",
   FAILED = "FAILED",
 }
 
-export enum Payout_Method {
+export enum PayoutMethod {
   SSLCOMMERZ = "SSLCOMMERZ",
   MANUAL = "MANUAL",
 }
 
-export enum Payout_Status {
+export enum PayoutStatus {
   PENDING = "PENDING",
   PROCESSING = "PROCESSING",
   COMPLETED = "COMPLETED",
   REJECTED = "REJECTED",
 }
 
-export enum Refund_Status {
+export enum RefundStatus {
   PENDING = "PENDING",
   APPROVED = "APPROVED",
   REJECTED = "REJECTED",
   COMPLETED = "COMPLETED",
 }
 
-export enum Refund_Method {
+export enum RefundMethod {
   WALLET = "WALLET",
   ORIGINAL_GATEWAY = "ORIGINAL_GATEWAY",
 }
