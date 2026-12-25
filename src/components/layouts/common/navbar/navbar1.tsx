@@ -222,7 +222,7 @@ const Navbar1 = ({
 
                   {/* compare */}
                   <Button variant={"outline"} className="rounded-full w-8 h-8">
-                    <Link href={"/customer-dashboard/my-wishlist"}>
+                    <Link href={"/compare"}>
                       <GitCompare className="w-5 h-5" />
                     </Link>
                   </Button>
@@ -339,7 +339,7 @@ const Navbar1 = ({
                       variant={"outline"}
                       className="rounded-full w-8 h-8"
                     >
-                      <Link href={"/customer-dashboard/my-wishlist"}>
+                      <Link href={"/compare"}>
                         <GitCompare className="w-5 h-5" />
                       </Link>
                     </Button>
