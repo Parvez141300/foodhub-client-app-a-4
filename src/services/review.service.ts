@@ -1,40 +1,72 @@
 import { env } from "@/env";
-import { cookies } from "next/headers"
+import { httpClient } from "@/lib/http/httpClient";
+import {
+    ICreateReviewPayload,
+    IReview,
+    IReviewsResponse,
+    IUpdateReviewPayload,
+} from "@/types/review.type";
 
 const BACKEND_URL = env.BACKEND_URL;
 
-const getMealReview = async (mealId: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/reviews/${mealId}`, {
-        headers: {
-            "Content-type": "application/json",
-            Cookie: cookieStore.toString(),
-        },
-        next: {
-            tags: ["meal-reviews"],
-        },
+// ============================================================
+// GET — paginated reviews for a meal
+// ============================================================
+const getMealReviews = async (
+    mealId: string,
+    queryString?: string
+): Promise<IReviewsResponse> => {
+    const qs = queryString ? `?${queryString}` : "";
+    const response = await httpClient.get<IReviewsResponse>(
+        `${BACKEND_URL}/api/reviews/${mealId}${qs}`
+    );
+    if (!response) {
+        throw new Error("Failed to fetch meal reviews");
+    }
+    return response;
+};
+
+// ============================================================
+// POST — create root review OR reply
+// ============================================================
+const createReview = async (
+    payload: ICreateReviewPayload
+): Promise<IReview> => {
+    return httpClient.post<IReview>(`${BACKEND_URL}/api/reviews`, {
+        ...(payload.mealId ? { meal_id: payload.mealId } : {}),
+        ...(payload.parentId !== undefined ? { parent_id: payload.parentId } : {}),
+        ...(payload.rating !== undefined ? { rating: payload.rating } : {}),
+        comment: payload.comment,
     });
+};
 
-    const res = await result.json();
-    return res;
-}
+// ============================================================
+// PATCH — edit own review
+// ============================================================
+const updateReview = async (
+    reviewId: string,
+    payload: IUpdateReviewPayload
+): Promise<IReview> => {
+    return httpClient.patch<IReview>(
+        `${BACKEND_URL}/api/reviews/${reviewId}`,
+        payload
+    );
+};
 
-const createMealReview = async (authorId: string, mealId: string, rating: number, comment: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/reviews`, {
-        method: "POST",
-        headers: {
-            "Content-type": "application/json",
-            Cookie: cookieStore.toString(),
-        },
-        body: JSON.stringify({ author_id: authorId, meal_id: mealId, rating: rating, comment: comment })
-    });
+// ============================================================
+// DELETE — delete own review (cascades replies if root)
+// ============================================================
+const deleteReview = async (
+    reviewId: string
+): Promise<{ deleted: boolean; id: string }> => {
+    return httpClient.delete<{ deleted: boolean; id: string }>(
+        `${BACKEND_URL}/api/reviews/${reviewId}`
+    );
+};
 
-    const res = await result.json();
-    return res;
-}
-
-export const reviewServices = {
-    getMealReview,
-    createMealReview,
-}
+export const reviewService = {
+    getMealReviews,
+    createReview,
+    updateReview,
+    deleteReview,
+};
