@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import DOMPurify from "isomorphic-dompurify";
 import {
   BadgeCheck,
+  Check,
   CircleCheck,
   CircleX,
   Clock,
@@ -28,6 +29,10 @@ import { getCurrentUser } from "@/actions/user.action";
 import { createCartWithCartItem } from "@/actions/cart.action";
 import { createWishList } from "@/actions/wishlist.action";
 import { createMealReview, getMealReview } from "@/actions/review.action";
+import {
+  createCompareWithCompareItem,
+  getUserCompare,
+} from "@/actions/compare.action";
 import { Roles } from "@/constants/roles";
 import { Rating } from "@/components/reui/rating";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -35,7 +40,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-// Your own carousel: change this path to where it lives
 import MealImageCarousel from "./MealImageCarousel";
 import MealDetailsSkeleton from "./MealDetailsSkeleton";
 
@@ -98,11 +102,15 @@ export default function MealDetails({ id }: { id: string }) {
   const [quantity, setQuantity] = useState(1);
   const [rating, setRating] = useState(0);
 
+  // ============================================================
+  // QUERIES
+  // ============================================================
   const { data: user } = useQuery({
     queryKey: ["current-user"],
     queryFn: async () => (await getCurrentUser())?.user ?? null,
     staleTime: 5 * 60 * 1000,
   });
+
   const {
     data: meal,
     isLoading,
@@ -112,11 +120,28 @@ export default function MealDetails({ id }: { id: string }) {
     queryFn: () => getMealById(id),
     staleTime: 60 * 1000,
   });
+
   const { data: reviews = [] } = useQuery({
     queryKey: ["meal-reviews", id],
     queryFn: async () => (await getMealReview(id))?.reviews ?? [],
   });
 
+  // ============================================================
+  // COMPARE — check if this meal is already in the list
+  // ============================================================
+  const { data: compareData } = useQuery({
+    queryKey: ["user-compare"],
+    queryFn: () => getUserCompare(),
+    staleTime: 60 * 1000,
+  });
+
+  const compare = compareData?.data ?? null;
+  const isInCompare =
+    compare?.compareItems?.some((item: any) => item.meal_id === id) ?? false;
+
+  // ============================================================
+  // MUTATIONS
+  // ============================================================
   const addToCart = useMutation({
     mutationFn: createCartWithCartItem,
     onMutate: () => ({ toastId: toast.loading("Adding to cart") }),
@@ -163,6 +188,28 @@ export default function MealDetails({ id }: { id: string }) {
       toast.error(e?.message || "Failed to post review", { id: ctx?.toastId }),
   });
 
+  // ============================================================
+  // ✅ NEW — Add to Compare mutation
+  // ============================================================
+  const addToCompare = useMutation({
+    mutationFn: () => createCompareWithCompareItem({ mealId: id }),
+    onMutate: () => ({ toastId: toast.loading("Adding to compare") }),
+    onSuccess: (result: any, _v, ctx) => {
+      if (!result?.id) {
+        return toast.error("Failed to add to compare", { id: ctx?.toastId });
+      }
+      toast.success(`Added ${meal?.title} to compare`, { id: ctx?.toastId });
+      queryClient.invalidateQueries({ queryKey: ["user-compare"] });
+    },
+    onError: (e: any, _v, ctx) =>
+      toast.error(e?.message || "Failed to add to compare", {
+        id: ctx?.toastId,
+      }),
+  });
+
+  // ============================================================
+  // GUARDS
+  // ============================================================
   if (isLoading) return <MealDetailsSkeleton />;
 
   if (isError || !meal)
@@ -238,6 +285,19 @@ export default function MealDetails({ id }: { id: string }) {
         },
       },
     );
+  };
+
+  // ============================================================
+  // ✅ NEW — Compare click handler
+  //   - not in compare → add
+  //   - already in compare → navigate to /compare page
+  // ============================================================
+  const handleCompareClick = () => {
+    if (isInCompare) {
+      router.push("/compare");
+      return;
+    }
+    addToCompare.mutate();
   };
 
   const details = [
@@ -406,10 +466,29 @@ export default function MealDetails({ id }: { id: string }) {
                   <Heart />
                   Wishlist
                 </Button>
-                <Button variant="outline">
-                  <GitCompare />
-                  Compare
+
+                {/* ✅ Compare — now functional */}
+                <Button
+                  variant={isInCompare ? "default" : "outline"}
+                  onClick={handleCompareClick}
+                  disabled={addToCompare.isPending}
+                  title={
+                    isInCompare
+                      ? "Already in compare · Click to view"
+                      : "Add to compare"
+                  }
+                >
+                  {isInCompare ? (
+                    <>
+                      <Check /> In Compare
+                    </>
+                  ) : (
+                    <>
+                      <GitCompare /> Compare
+                    </>
+                  )}
                 </Button>
+
                 <Button variant="outline" onClick={handleShare}>
                   <Share2 />
                   Share
@@ -480,7 +559,6 @@ export default function MealDetails({ id }: { id: string }) {
                 dangerouslySetInnerHTML={{ __html: description }}
               />
             ) : (
-              // Plain text from a textarea: keep the line breaks
               <div
                 className={`${descriptionStyles} whitespace-pre-line`}
                 dangerouslySetInnerHTML={{ __html: description }}
@@ -488,7 +566,6 @@ export default function MealDetails({ id }: { id: string }) {
             )}
           </TabsContent>
 
-          {/* forceMount keeps a half-written review when switching tabs */}
           <TabsContent
             value="reviews"
             forceMount
