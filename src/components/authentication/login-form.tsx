@@ -64,12 +64,15 @@ export function LoginForm({
     onSuccess: (_data, _value, ctx) => {
       toast.success("Successfully logged in", { id: ctx?.toastId });
 
-      // ✅ Invalidate user cache so all consumers refetch the new user
+      // 1. Mark client query caches as stale → refetch on next render
       queryClient.invalidateQueries({ queryKey: ["current-user"] });
 
-      // Hard navigation — refreshes session cookies + all server components
-      // (router.push wouldn't refetch server components with the new session)
-      window.location.href = "/";
+      // 2. Navigate to home — replace so /login isn't in history
+      router.replace("/");
+
+      // 3. Force server components to re-render with the new session cookie
+      //    (router.replace alone may use cached RSC payload from before login)
+      router.refresh();
     },
     onError: (error: any, _value, ctx) => {
       toast.error(error?.message || "Login failed", { id: ctx?.toastId });
@@ -88,7 +91,6 @@ export function LoginForm({
       onSubmit: formSchema,
     },
     onSubmit: async ({ value }) => {
-      // Mutation owns all toasts + errors
       loginMutation.mutate(value);
     },
   });
@@ -150,9 +152,6 @@ export function LoginForm({
                     <Field>
                       <div className="flex items-center">
                         <FieldLabel htmlFor={field.name}>Password</FieldLabel>
-                        {/* <a href="#" className="ml-auto text-sm underline-offset-2 hover:underline">
-                          Forgot your password?
-                        </a> */}
                       </div>
                       <div className="relative">
                         <Input
