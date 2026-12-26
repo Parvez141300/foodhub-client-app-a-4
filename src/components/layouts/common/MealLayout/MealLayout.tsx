@@ -289,7 +289,7 @@ const MealLayout = ({
     }
   };
 
-  // ✅ NEW — sort dropdown → immediate URL update
+  // sort dropdown → immediate URL update
   const handleSortChange = (v: SortValue) => {
     const opt = SORT_OPTIONS.find((o) => o.value === v);
     if (!opt) return;
@@ -297,16 +297,16 @@ const MealLayout = ({
     const params = new URLSearchParams(searchParams.toString());
     params.set("sort_by", opt.sortBy);
     params.set("sort_order", opt.sortOrder);
-    params.set("page", "1"); // reset to page 1 on sort change
+    params.set("page", "1");
     router.push(`/meals?${params.toString()}`);
   };
 
-  // ✅ NEW — limit dropdown → immediate URL update
+  // limit dropdown → immediate URL update
   const handleLimitChange = (v: string) => {
     setLimit(v);
     const params = new URLSearchParams(searchParams.toString());
     params.set("limit", v);
-    params.set("page", "1"); // reset to page 1 on limit change
+    params.set("page", "1");
     router.push(`/meals?${params.toString()}`);
   };
 
@@ -366,9 +366,17 @@ const MealLayout = ({
   // Render
   // ------------------------------------------------------------
   return (
-    <div className="flex gap-5">
-      {/* ---------- desktop filter (left) ---------- */}
-      <aside className="hidden basis-1/4 md:flex md:flex-col gap-5">
+    // ✅ md:items-start → children align to top and grow to their own height
+    //    (required so the aside is shorter than main → sticky has room to work)
+    <div className="flex gap-5 md:items-start min-h-screen">
+      {/* ---------- desktop filter (left) — STICKY ---------- */}
+      <aside
+        className="
+          hidden basis-1/4 md:flex md:flex-col gap-5
+          md:sticky md:top-20
+          md:max-h-[calc(100vh-6rem)] md:overflow-y-auto md:overscroll-contain md:pr-2
+        "
+      >
         {/* categories */}
         <FieldSet className="gap-3">
           <h3 className="text-xl font-bold">Food Categories:</h3>
@@ -623,7 +631,7 @@ const MealLayout = ({
               </div>
 
               <div className="flex items-center gap-2 ml-auto">
-                {/* ✅ FIXED — sort dropdown navigates immediately */}
+                {/* sort dropdown */}
                 <Select
                   value={sortValue}
                   onValueChange={(v) => handleSortChange(v as SortValue)}
@@ -643,7 +651,7 @@ const MealLayout = ({
                   </SelectContent>
                 </Select>
 
-                {/* ✅ FIXED — limit dropdown navigates immediately */}
+                {/* limit dropdown */}
                 <Select value={limit} onValueChange={handleLimitChange}>
                   <SelectTrigger className="w-full max-w-48">
                     <SelectValue placeholder="Show" />
