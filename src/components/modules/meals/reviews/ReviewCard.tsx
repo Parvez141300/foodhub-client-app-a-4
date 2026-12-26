@@ -35,87 +35,131 @@ const isProviderRole = (role?: string) =>
 interface ReviewCardProps {
   review: IReview;
   currentUserId?: string;
-  isReplying: boolean;
-  onReplyToggle: () => void;
-  onReplySubmit: (comment: string) => void;
-  isEditing: boolean;
-  onEditToggle: () => void;
-  /** (comment, rating) — matches what MealReviews passes */
-  onEditSubmit: (comment: string, rating: number) => void;
+  replyingTo: string | null;
+  editingReviewId: string | null;
+  onReplyToggle: (reviewId: string) => void;
+  onReplySubmit: (reviewId: string, comment: string) => void;
+  onEditToggle: (reviewId: string) => void;
+  onEditSubmit: (reviewId: string, comment: string, rating?: number) => void;
   onDelete: (reviewId: string) => void;
-  onEditReply: (reviewId: string, comment: string) => void;
   isMutating: boolean;
+  /** Root = 0, replies = 1+, used for indentation */
+  depth?: number;
 }
 
 // ============================================================
-// Root review card
+// Component — recursive
 // ============================================================
 export default function ReviewCard({
   review,
   currentUserId,
-  isReplying,
+  replyingTo,
+  editingReviewId,
   onReplyToggle,
   onReplySubmit,
-  isEditing,
   onEditToggle,
   onEditSubmit,
   onDelete,
-  onEditReply,
   isMutating,
+  depth = 0,
 }: ReviewCardProps) {
   const isOwner = currentUserId === review.author_id;
+  const isReplying = replyingTo === review.id;
+  const isEditing = editingReviewId === review.id;
+
+  // Root reviews use the shadcnblock-style layout; replies are compact
+  const isReply = depth > 0 || !!review.parent_id;
 
   return (
-    <article className="py-6 first:pt-0">
+    <article className={isReply ? "py-3" : "py-6 first:pt-0"}>
       {/* ----- Edit form ----- */}
       {isEditing ? (
         <ReviewForm
+          hideRating={!!review.parent_id}
           initialRating={Number(review.rating ?? 0)}
           initialComment={review.comment}
-          onSubmit={(rating, comment) => onEditSubmit(comment, rating)}
-          onCancel={onEditToggle}
+          onSubmit={(rating, comment) =>
+            onEditSubmit(
+              review.id,
+              comment,
+              review.parent_id ? undefined : rating,
+            )
+          }
+          onCancel={() => onEditToggle(review.id)}
           isPending={isMutating}
           submitLabel="Save changes"
         />
       ) : (
         <>
-          {review.rating !== null && (
+          {/* Rating (root reviews only) */}
+          {review.rating !== null && depth === 0 && (
             <Rating rating={review.rating} className="[&_svg]:size-4" />
           )}
 
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {/* Comment */}
+          <p
+            className={
+              depth === 0
+                ? "mt-2 text-sm leading-relaxed text-muted-foreground"
+                : "text-sm text-muted-foreground"
+            }
+          >
             {review.comment}
           </p>
 
-          <div className="mt-3 flex items-center gap-3">
-            <Avatar className="size-8">
-              <AvatarImage src={review.user?.image || undefined} />
-              <AvatarFallback className="text-xs">
-                {initials(review.user?.name)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
+          {/* Author row */}
+          {depth === 0 ? (
+            <div className="mt-3 flex items-center gap-3">
+              <Avatar className="size-8">
+                <AvatarImage src={review.user?.image || undefined} />
+                <AvatarFallback className="text-xs">
+                  {initials(review.user?.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-medium">{review.user?.name}</span>
+                {isProviderRole(review.user?.role) && (
+                  <span className="flex items-center gap-1 text-emerald-600">
+                    <BadgeCheck className="size-4" />
+                    <span className="text-xs">
+                      {review.user?.role === "ADMIN" ? "Admin" : "Provider"}
+                    </span>
+                  </span>
+                )}
+                <span className="text-muted-foreground">·</span>
+                <span className="text-muted-foreground">
+                  {formatDate(review.created_at)}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <Avatar className="size-6">
+                <AvatarImage src={review.user?.image || undefined} />
+                <AvatarFallback className="text-[10px]">
+                  {initials(review.user?.name)}
+                </AvatarFallback>
+              </Avatar>
               <span className="font-medium">{review.user?.name}</span>
               {isProviderRole(review.user?.role) && (
-                <span className="flex items-center gap-1 text-emerald-600">
-                  <BadgeCheck className="size-4" />
-                  <span className="text-xs">
-                    {review.user?.role === "ADMIN" ? "Admin" : "Provider"}
-                  </span>
-                </span>
+                <Badge variant="secondary" className="text-xs">
+                  <BadgeCheck className="mr-1 size-3" />
+                  {review.user?.role === "ADMIN" ? "Admin" : "Provider"}
+                </Badge>
               )}
               <span className="text-muted-foreground">·</span>
-              <span className="text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {formatDate(review.created_at)}
               </span>
             </div>
-          </div>
+          )}
 
-          <div className="mt-3 flex gap-4 text-xs">
+          {/* Actions — Reply at every level, Edit/Delete if owner */}
+          <div className="mt-2 flex gap-4 text-xs">
             {currentUserId && (
               <button
                 type="button"
-                onClick={onReplyToggle}
+                onClick={() => onReplyToggle(review.id)}
                 className="flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
               >
                 <ReplyIcon className="size-3" />
@@ -126,7 +170,7 @@ export default function ReviewCard({
               <>
                 <button
                   type="button"
-                  onClick={onEditToggle}
+                  onClick={() => onEditToggle(review.id)}
                   className="flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <Pencil className="size-3" />
@@ -146,119 +190,46 @@ export default function ReviewCard({
         </>
       )}
 
-      {/* ----- Reply form ----- */}
+      {/* ----- Reply form (for THIS review — any depth) ----- */}
       {isReplying && (
-        <div className="mt-4 ml-11">
+        <div className={depth === 0 ? "mt-4 ml-11" : "mt-3 ml-8"}>
           <ReviewForm
             hideRating
-            onSubmit={(_, comment) => onReplySubmit(comment)}
-            onCancel={onReplyToggle}
+            onSubmit={(_, comment) => onReplySubmit(review.id, comment)}
+            onCancel={() => onReplyToggle(review.id)}
             isPending={isMutating}
             submitLabel="Post reply"
           />
         </div>
       )}
 
-      {/* ----- Nested replies ----- */}
+      {/* ----- Nested replies (recursive) ----- */}
       {review.replies && review.replies.length > 0 && (
-        <div className="mt-4 ml-11 space-y-4 border-l-2 border-muted pl-4">
+        <div
+          className={
+            depth === 0
+              ? "mt-4 ml-11 space-y-3 border-l-2 border-muted pl-4"
+              : "mt-3 ml-8 space-y-2 border-l-2 border-muted pl-3"
+          }
+        >
           {review.replies.map((reply) => (
-            <ReplyItem
+            <ReviewCard
               key={reply.id}
-              reply={reply}
+              review={reply}
               currentUserId={currentUserId}
+              replyingTo={replyingTo}
+              editingReviewId={editingReviewId}
+              onReplyToggle={onReplyToggle}
+              onReplySubmit={onReplySubmit}
+              onEditToggle={onEditToggle}
+              onEditSubmit={onEditSubmit}
               onDelete={onDelete}
-              onEditReply={onEditReply}
               isMutating={isMutating}
+              depth={depth + 1}
             />
           ))}
         </div>
       )}
     </article>
-  );
-}
-
-// ============================================================
-// Nested reply item
-// ============================================================
-interface ReplyItemProps {
-  reply: IReview;
-  currentUserId?: string;
-  onDelete: (reviewId: string) => void;
-  onEditReply: (reviewId: string, comment: string) => void;
-  isMutating: boolean;
-}
-
-function ReplyItem({
-  reply,
-  currentUserId,
-  onDelete,
-  onEditReply,
-  isMutating,
-}: ReplyItemProps) {
-  const [editing, setEditing] = React.useState(false);
-  const isOwner = currentUserId === reply.author_id;
-
-  if (editing) {
-    return (
-      <ReviewForm
-        hideRating
-        initialComment={reply.comment}
-        onSubmit={(_, comment) => {
-          onEditReply(reply.id, comment);
-          setEditing(false);
-        }}
-        onCancel={() => setEditing(false)}
-        isPending={isMutating}
-        submitLabel="Save"
-      />
-    );
-  }
-
-  return (
-    <div className="flex gap-2">
-      <Avatar className="size-7 shrink-0">
-        <AvatarImage src={reply.user?.image || undefined} />
-        <AvatarFallback className="text-xs">
-          {initials(reply.user?.name)}
-        </AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-medium">{reply.user?.name}</span>
-          {isProviderRole(reply.user?.role) && (
-            <Badge variant="secondary" className="text-xs">
-              <BadgeCheck className="mr-1 size-3" />
-              {reply.user?.role === "ADMIN" ? "Admin" : "Provider"}
-            </Badge>
-          )}
-          <span className="text-muted-foreground">·</span>
-          <span className="text-xs text-muted-foreground">
-            {formatDate(reply.created_at)}
-          </span>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">{reply.comment}</p>
-        {isOwner && (
-          <div className="mt-1 flex gap-3 text-xs">
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="flex items-center gap-1 text-muted-foreground hover:text-foreground"
-            >
-              <Pencil className="size-3" />
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => onDelete(reply.id)}
-              className="flex items-center gap-1 text-destructive hover:underline"
-            >
-              <Trash2 className="size-3" />
-              Delete
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
   );
 }

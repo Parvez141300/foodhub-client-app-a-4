@@ -15,11 +15,11 @@ import {
 import type { IReview } from "@/types/review.type";
 
 import ReviewHeader from "./ReviewHeader";
-import MealReviewsSkeleton from "./MealReviewsSkeleton";
 import ReviewForm from "./ReviewForm";
-import ReviewRatingSummary from "./ReviewRatingSummary";
 import ReviewCard from "./ReviewCard";
 import ReviewPagination from "./ReviewPagination";
+import MealReviewsSkeleton from "./MealReviewsSkeleton";
+import ReviewRatingSummary from "./ReviewRatingSummary";
 
 const PAGE_LIMIT = 10;
 
@@ -42,11 +42,9 @@ export default function MealReviews({
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<ReviewSortBy>("newest");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [editingReview, setEditingReview] = useState<IReview | null>(null);
+  // ✅ Only track the review id — the full object lives in the tree
+  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
 
-  // ============================================================
-  // Query — paginated + sorted from backend
-  // ============================================================
   const { data, isLoading, isError } = useQuery({
     queryKey: ["meal-reviews", mealId, page, sortBy],
     queryFn: () =>
@@ -117,7 +115,7 @@ export default function MealReviews({
     onSuccess: (r: any, _v, ctx) => {
       if (!r?.id) return toast.error("Failed to update", { id: ctx?.toastId });
       toast.success("Review updated", { id: ctx?.toastId });
-      setEditingReview(null);
+      setEditingReviewId(null);
       invalidate();
     },
     onError: (e: any, _v, ctx) =>
@@ -140,6 +138,27 @@ export default function MealReviews({
     deleteMutation.mutate(reviewId);
   };
 
+  // ✅ New callback shapes — accept reviewId so recursive children can pass their own id
+  const handleReplyToggle = (reviewId: string) => {
+    setReplyingTo((prev) => (prev === reviewId ? null : reviewId));
+  };
+
+  const handleReplySubmit = (reviewId: string, comment: string) => {
+    replyMutation.mutate({ parentId: reviewId, comment });
+  };
+
+  const handleEditToggle = (reviewId: string) => {
+    setEditingReviewId((prev) => (prev === reviewId ? null : reviewId));
+  };
+
+  const handleEditSubmit = (
+    reviewId: string,
+    comment: string,
+    rating?: number,
+  ) => {
+    editMutation.mutate({ reviewId, comment, rating });
+  };
+
   const isMutating =
     replyMutation.isPending ||
     editMutation.isPending ||
@@ -159,11 +178,11 @@ export default function MealReviews({
   }
 
   // ============================================================
-  // Render — two-column layout
+  // Render
   // ============================================================
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(280px,1fr)_2fr] lg:gap-10">
-      {/* ================= LEFT COLUMN — Review form (sticky) ================= */}
+      {/* LEFT — form */}
       <aside className="lg:sticky lg:top-8 lg:self-start">
         {currentUserId ? (
           <div className="space-y-3">
@@ -192,9 +211,8 @@ export default function MealReviews({
         )}
       </aside>
 
-      {/* ================= RIGHT COLUMN — Reviews ================= */}
+      {/* RIGHT — reviews */}
       <div className="min-w-0 space-y-8">
-        {/* Header with sort dropdown */}
         <ReviewHeader
           averageRating={averageRating}
           totalReviews={totalReviews || pagination.totalItems}
@@ -205,7 +223,6 @@ export default function MealReviews({
           }}
         />
 
-        {/* Rating summary + histogram (only when reviews exist) */}
         {pagination.totalItems > 0 && (
           <ReviewRatingSummary
             averageRating={averageRating}
@@ -213,7 +230,6 @@ export default function MealReviews({
           />
         )}
 
-        {/* List or empty state */}
         {reviews.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <div className="mb-4 rounded-full bg-muted p-4">
@@ -232,30 +248,14 @@ export default function MealReviews({
                   key={review.id}
                   review={review}
                   currentUserId={currentUserId}
-                  isReplying={replyingTo === review.id}
-                  onReplyToggle={() =>
-                    setReplyingTo(replyingTo === review.id ? null : review.id)
-                  }
-                  onReplySubmit={(comment) =>
-                    replyMutation.mutate({ parentId: review.id, comment })
-                  }
-                  isEditing={editingReview?.id === review.id}
-                  onEditToggle={() =>
-                    setEditingReview(
-                      editingReview?.id === review.id ? null : review,
-                    )
-                  }
-                  onEditSubmit={(comment, rating) =>
-                    editMutation.mutate({
-                      reviewId: review.id,
-                      comment,
-                      rating,
-                    })
-                  }
+                  // ✅ pass the state + callbacks down; ReviewCard recurses
+                  replyingTo={replyingTo}
+                  editingReviewId={editingReviewId}
+                  onReplyToggle={handleReplyToggle}
+                  onReplySubmit={handleReplySubmit}
+                  onEditToggle={handleEditToggle}
+                  onEditSubmit={handleEditSubmit}
                   onDelete={handleDelete}
-                  onEditReply={(replyId, comment) =>
-                    editMutation.mutate({ reviewId: replyId, comment })
-                  }
                   isMutating={isMutating}
                 />
               ))}
