@@ -1,11 +1,11 @@
-// src/components/modules/dashboard/MangeWishlistTable/wishlistTableColumn.tsx
+// src/components/modules/dashboard/MangeWishlistTable/column/WishlistTableColumn.tsx
 "use client";
 
 import { DataTableFeatures } from "@/components/global/tables/TanStackDataTable/data-table-features";
 import { IWishlistItemWithMeal } from "@/types/wishlist.type";
 import { ColumnDef, createColumnHelper } from "@tanstack/react-table";
 import Image from "next/image";
-import { Trash2, ShoppingCart, Eye } from "lucide-react";
+import { Trash2, ShoppingCart, Eye, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const columnHelper = createColumnHelper<
@@ -13,11 +13,17 @@ const columnHelper = createColumnHelper<
   IWishlistItemWithMeal
 >();
 
-export const wishlistTableColumn: ColumnDef<
-  DataTableFeatures,
-  IWishlistItemWithMeal,
-  any
->[] = [
+interface ColumnHandlers {
+  onView: (item: IWishlistItemWithMeal) => void;
+  onAddToCart: (item: IWishlistItemWithMeal) => void;
+  onDelete: (item: IWishlistItemWithMeal) => void;
+  /** meal_id currently being added to cart — drives the loading spinner */
+  addingMealId?: string | null;
+}
+
+export const createWishlistTableColumn = (
+  handlers: ColumnHandlers,
+): ColumnDef<DataTableFeatures, IWishlistItemWithMeal, any>[] => [
   // ১. Serial
   columnHelper.display({
     id: "serial",
@@ -105,6 +111,57 @@ export const wishlistTableColumn: ColumnDef<
         >
           {available ? "Available" : "Out of Stock"}
         </span>
+      );
+    },
+  }),
+
+  // ১০. Actions — View | Add to Cart | Delete
+  columnHelper.display({
+    id: "actions",
+    header: "Actions",
+    cell: ({ row }) => {
+      const item = row.original;
+      const isAdding = handlers.addingMealId === item.meal_id;
+      const inStock = item.meal.is_available && item.meal.stock > 0;
+
+      return (
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => handlers.onView(item)}
+            title="View meal"
+            aria-label="View meal"
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
+
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => handlers.onAddToCart(item)}
+            disabled={isAdding || !inStock}
+            title={!inStock ? "Out of stock" : "Add to cart"}
+            aria-label="Add to cart"
+          >
+            {isAdding ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ShoppingCart className="h-4 w-4" />
+            )}
+          </Button>
+
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => handlers.onDelete(item)}
+            title="Remove from wishlist"
+            aria-label="Remove from wishlist"
+            className="text-destructive hover:text-destructive"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       );
     },
   }),
