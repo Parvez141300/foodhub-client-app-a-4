@@ -23,23 +23,72 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BadgeCheck,
   Check,
+  Clock,
   Eye,
   GitCompareArrows,
   Heart,
   ShoppingCart,
+  Star,
+  StarHalf,
+  Truck,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+// ============================================================
+// Helpers
+// ============================================================
+const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
+
+// discount_price is the FINAL selling price (not the amount off)
+function getPricing(meal: any) {
+  const price = Number(meal?.price ?? 0);
+  const sale = Number(meal?.discount_price ?? 0);
+  const now = Date.now();
+  const active =
+    sale > 0 &&
+    sale < price &&
+    (!meal?.discount_start || new Date(meal.discount_start).getTime() <= now) &&
+    (!meal?.discount_end || new Date(meal.discount_end).getTime() >= now);
+  return {
+    price,
+    final: active ? sale : price,
+    off: active ? Math.round((1 - sale / price) * 100) : 0,
+  };
+}
+
+function Stars({ rate }: { rate: number }) {
+  const rounded = Math.round(rate * 2) / 2;
+  return (
+    <div className="flex gap-0.5" aria-label={`${rate.toFixed(1)} out of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className="relative size-3.5">
+          <Star className="absolute inset-0 size-3.5 fill-muted stroke-muted-foreground/30" />
+          {rounded >= n && (
+            <Star className="absolute inset-0 size-3.5 fill-yellow-500 stroke-yellow-500" />
+          )}
+          {rounded === n - 0.5 && (
+            <StarHalf className="absolute inset-0 size-3.5 fill-yellow-500 stroke-yellow-500" />
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ============================================================
+// Component
+// ============================================================
 export function MealCard1({ meal }: { meal: IMeal }) {
   const [isHovered, setIsHovered] = useState(false);
   const queryClient = useQueryClient();
 
-  // ============================================================
-  // USER — TanStack Query (shared cache with MealDetailsPage)
-  // ============================================================
+  const { price, final, off } = getPricing(meal);
+  const inStock = !!meal?.is_available && (meal?.stock ?? 0) > 0;
+
+  // ---------- user ----------
   const { data: userData } = useQuery({
     queryKey: ["current-user"],
     queryFn: async () => {
@@ -49,36 +98,21 @@ export function MealCard1({ meal }: { meal: IMeal }) {
     staleTime: 5 * 60 * 1000,
   });
 
-  // ============================================================
-  // COMPARE — check if this meal is already in the list
-  // ============================================================
+  // ---------- compare state ----------
   const { data: compareData } = useQuery({
     queryKey: ["user-compare"],
     queryFn: () => getUserCompare(),
     staleTime: 60 * 1000,
   });
-
   const compare = compareData?.data ?? null;
   const isInCompare =
     compare?.compareItems?.some((item: any) => item.meal_id === meal.id) ??
     false;
 
-  // ============================================================
-  // ROLE / STATE DERIVATIONS
-  // ============================================================
+  // ---------- role / purchase gating ----------
   const isCustomer = userData?.role === Roles.CUSTOMER;
 
-  const purchaseBlockReason = !meal.is_available
-    ? "This meal is out of stock"
-    : !userData
-      ? "Login as a customer to continue"
-      : !isCustomer
-        ? `Only customers can purchase (you are ${userData.role})`
-        : "";
-
-  // ============================================================
-  // ADD TO CART
-  // ============================================================
+  // ---------- add to cart ----------
   const { mutate: addToCartMutation, isPending: cartLoading } = useMutation({
     mutationFn: async (mealId: string) => {
       if (!userData?.id) throw new Error("User not logged in");
@@ -106,25 +140,28 @@ export function MealCard1({ meal }: { meal: IMeal }) {
     },
   });
 
+  /**
+   * Always clickable — guards fire a toast instead of blocking the click.
+   * Order: stock → login → role
+   * (Stock first — telling a logged-out user "login" for an out-of-stock
+   *  meal is misleading, since they still couldn't add it after login.)
+   */
   const handleAddToCart = (mealId: string) => {
+    if (!inStock) {
+      return toast.error("This meal is out of stock");
+    }
     if (!userData) {
-      toast.error("User Need to login to add to cart");
-      return;
+      return toast.error("Please log in to add this meal to your cart");
     }
     if (!isCustomer) {
-      toast.error(`Only customers can add to cart (you are ${userData.role})`);
-      return;
-    }
-    if (!meal.is_available) {
-      toast.error("This meal is out of stock");
-      return;
+      return toast.error(
+        `Only customers can add to cart (you are ${userData.role})`,
+      );
     }
     addToCartMutation(mealId);
   };
 
-  // ============================================================
-  // ADD TO WISHLIST
-  // ============================================================
+  // ---------- add to wishlist ----------
   const { mutate: addToWishlistMutation, isPending: wishListLoading } =
     useMutation({
       mutationFn: (mealId: string) => createWishList(mealId),
@@ -148,26 +185,25 @@ export function MealCard1({ meal }: { meal: IMeal }) {
       },
     });
 
+  /**
+   * Wishlist has no stock check — users often wishlist out-of-stock meals
+   * so they can be notified when restocked.
+   */
   const handleAddToWishlist = (mealId: string) => {
     if (!userData) {
-      toast.error("User Need to login to add to wish list");
-      return;
+      return toast.error("Please log in to save this meal to your wishlist");
     }
     if (!isCustomer) {
-      toast.error(
+      return toast.error(
         `Only customers can add to wish list (you are ${userData.role})`,
       );
-      return;
     }
     addToWishlistMutation(mealId);
   };
 
-  // ============================================================
-  // ADD TO COMPARE  ✅ NEW
-  // ============================================================
+  // ---------- add to compare (session-only, no user gate) ----------
   const { mutate: addToCompareMutation, isPending: compareLoading } =
     useMutation({
-      // No user guard needed — the server action handles guest via session cookie
       mutationFn: (mealId: string) => createCompareWithCompareItem({ mealId }),
       onMutate: () => ({ toastId: toast.loading("Adding to compare") }),
       onSuccess: (result, _mealId, context) => {
@@ -190,13 +226,11 @@ export function MealCard1({ meal }: { meal: IMeal }) {
     });
 
   const handleAddToCompare = (mealId: string) => {
-    // Already in compare → friendly message, don't fire a redundant request
     if (isInCompare) {
-      toast.info("This meal is already in your compare list", {
+      return toast.info("This meal is already in your compare list", {
         description:
           "Remove it from the compare page if you want to change items.",
       });
-      return;
     }
     addToCompareMutation(mealId);
   };
@@ -208,8 +242,9 @@ export function MealCard1({ meal }: { meal: IMeal }) {
     <Card
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="relative w-full pt-0 hover:shadow-xl"
+      className="relative w-full pt-0 hover:shadow-xl transition-shadow flex flex-col"
     >
+      {/* ================= IMAGE ================= */}
       <div className="relative w-full h-48 overflow-hidden">
         <Image
           src={meal?.image_url || "https://avatar.vercel.sh/shadcn1"}
@@ -229,7 +264,7 @@ export function MealCard1({ meal }: { meal: IMeal }) {
           )}
         />
 
-        {/* Official badge */}
+        {/* ---- Left badge: Official ---- */}
         {meal?.is_official && (
           <span className="absolute left-0 top-3 z-30 flex items-center gap-1 rounded-r-full bg-rose-600 py-1 pl-2 pr-3 text-xs font-semibold text-white">
             <BadgeCheck className="size-3.5" />
@@ -237,62 +272,66 @@ export function MealCard1({ meal }: { meal: IMeal }) {
           </span>
         )}
 
-        {/* Hover action buttons */}
+        {/* ---- Right badges: Discount % + Featured ---- */}
+        <div className="absolute right-2 top-3 z-30 flex flex-col items-end gap-1">
+          {off > 0 && (
+            <Badge variant="destructive" className="text-xs">
+              -{off}%
+            </Badge>
+          )}
+          {meal?.is_featured && (
+            <Badge className="bg-yellow-500 hover:bg-yellow-600 text-white text-xs">
+              <Star className="size-3" /> Featured
+            </Badge>
+          )}
+        </div>
+
+        {/* ---- Hover action buttons ---- */}
         <div
           className={cn(
-            "absolute z-20 inset-0 flex items-center justify-center gap-4 transition-all duration-300",
+            "absolute z-20 inset-0 flex items-center justify-center gap-3 transition-all duration-300",
             isHovered ? "opacity-100 translate-y-14" : "opacity-0",
           )}
         >
-          {/* ----- Add to Cart ----- */}
-          {purchaseBlockReason ? (
-            <span title={purchaseBlockReason} className="inline-flex">
-              <Button
-                aria-label="Add to cart"
-                className="rounded-full w-10 h-10 pointer-events-none"
-                variant={isHovered ? "secondary" : "default"}
-                disabled
-              >
-                <ShoppingCart className="w-5 h-5" />
-              </Button>
-            </span>
-          ) : (
-            <Button
-              aria-label="Add to cart"
-              onClick={() => handleAddToCart(meal?.id)}
-              className="rounded-full w-10 h-10 hover:bg-primary hover:text-secondary duration-500"
-              variant={isHovered ? "secondary" : "default"}
-              disabled={cartLoading}
-            >
-              <ShoppingCart className="w-5 h-5" />
-            </Button>
-          )}
+          {/* ----- Cart — always clickable, handler toasts on block ----- */}
+          <Button
+            aria-label="Add to cart"
+            title={
+              !inStock
+                ? "Out of stock"
+                : !userData
+                  ? "Login to add to cart"
+                  : !isCustomer
+                    ? `Only customers can purchase (you are ${userData.role})`
+                    : "Add to cart"
+            }
+            onClick={() => handleAddToCart(meal?.id)}
+            className="rounded-full w-10 h-10 hover:bg-primary hover:text-secondary duration-500"
+            variant={isHovered ? "secondary" : "default"}
+            disabled={cartLoading}
+          >
+            <ShoppingCart className="w-5 h-5" />
+          </Button>
 
-          {/* ----- Add to Wishlist ----- */}
-          {purchaseBlockReason ? (
-            <span title={purchaseBlockReason} className="inline-flex">
-              <Button
-                aria-label="Add to wish list"
-                className="rounded-full w-10 h-10 pointer-events-none"
-                variant={isHovered ? "secondary" : "default"}
-                disabled
-              >
-                <Heart className="w-5 h-5" />
-              </Button>
-            </span>
-          ) : (
-            <Button
-              aria-label="Add to wish list"
-              onClick={() => handleAddToWishlist(meal?.id)}
-              className="rounded-full w-10 h-10 hover:bg-primary hover:text-secondary duration-500"
-              variant={isHovered ? "secondary" : "default"}
-              disabled={wishListLoading}
-            >
-              <Heart className="w-5 h-5" />
-            </Button>
-          )}
+          {/* ----- Wishlist — always clickable, handler toasts on block ----- */}
+          <Button
+            aria-label="Add to wish list"
+            title={
+              !userData
+                ? "Login to add to wish list"
+                : !isCustomer
+                  ? `Only customers can wishlist (you are ${userData.role})`
+                  : "Add to wish list"
+            }
+            onClick={() => handleAddToWishlist(meal?.id)}
+            className="rounded-full w-10 h-10 hover:bg-primary hover:text-secondary duration-500"
+            variant={isHovered ? "secondary" : "default"}
+            disabled={wishListLoading}
+          >
+            <Heart className="w-5 h-5" />
+          </Button>
 
-          {/* ----- Compare  ✅ NOW WIRED ----- */}
+          {/* ----- Compare ----- */}
           <Button
             aria-label={isInCompare ? "Already in compare" : "Add to compare"}
             title={
@@ -310,7 +349,6 @@ export function MealCard1({ meal }: { meal: IMeal }) {
             }
             disabled={compareLoading}
           >
-            {/* checkmark when already in compare; icon otherwise */}
             {isInCompare ? (
               <Check className="w-5 h-5" />
             ) : (
@@ -331,28 +369,99 @@ export function MealCard1({ meal }: { meal: IMeal }) {
         </div>
       </div>
 
-      <CardHeader className="flex items-center justify-between">
-        <CardTitle>{meal?.title}</CardTitle>
-        <Badge variant="secondary">
-          {meal?.is_available ? (
-            <>In Stock: ({meal?.stock})</>
+      {/* ================= HEADER: title + stock + rating ================= */}
+      <CardHeader className="pb-2">
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="line-clamp-1 flex-1 text-base">
+            {meal?.title}
+          </CardTitle>
+          <Badge
+            variant={inStock ? "secondary" : "destructive"}
+            className="shrink-0 text-xs"
+          >
+            {inStock ? `${meal?.stock ?? 0} left` : "Out of Stock"}
+          </Badge>
+        </div>
+
+        {/* Rating + sold count row */}
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          {(meal?.total_reviews ?? 0) > 0 ? (
+            <>
+              <Stars rate={Number(meal?.avg_rating ?? 0)} />
+              <span className="text-muted-foreground">
+                {Number(meal?.avg_rating ?? 0).toFixed(1)} (
+                {meal?.total_reviews})
+              </span>
+            </>
           ) : (
-            <>Out of Stock</>
+            <span className="text-muted-foreground">No reviews yet</span>
           )}
-        </Badge>
+          {(meal?.sold_count ?? 0) > 0 && (
+            <span className="text-muted-foreground">
+              • {meal?.sold_count} sold
+            </span>
+          )}
+        </div>
       </CardHeader>
 
-      <CardContent className="flex min-h-5 flex-wrap gap-1.5">
-        {meal?.tags?.slice(0, 3).map((tag) => (
-          <Badge key={tag} variant="outline" className="capitalize">
-            {tag.replace(/-/g, " ")}
-          </Badge>
-        ))}
+      {/* ================= CONTENT ================= */}
+      <CardContent className="flex flex-1 flex-col gap-2 pb-3 pt-1">
+        {/* Delivery row */}
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <Clock className="size-3" />
+            {meal?.delivery_time || "30-45 min"}
+          </span>
+          <span className="flex items-center gap-1">
+            <Truck className="size-3" />
+            {meal?.delivery_fee && meal.delivery_fee > 0
+              ? taka(meal.delivery_fee)
+              : "Free"}
+          </span>
+        </div>
+
+        {/* Category / Cuisine / Dietary badges */}
+        {(meal?.category || meal?.cuisine || meal?.dietery) && (
+          <div className="flex flex-wrap gap-1">
+            {meal?.category && (
+              <Badge variant="secondary" className="text-xs">
+                {meal.category.name}
+              </Badge>
+            )}
+            {meal?.cuisine && (
+              <Badge variant="outline" className="text-xs">
+                {meal.cuisine.name}
+              </Badge>
+            )}
+            {meal?.dietery && (
+              <Badge variant="outline" className="text-xs">
+                {meal.dietery.name}
+              </Badge>
+            )}
+          </div>
+        )}
+
+        {/* Tags */}
+        <div className="flex min-h-5 flex-wrap gap-1">
+          {(meal?.tags ?? []).slice(0, 3).map((tag: string) => (
+            <Badge key={tag} variant="outline" className="text-xs capitalize">
+              #{tag.replace(/-/g, " ")}
+            </Badge>
+          ))}
+        </div>
       </CardContent>
 
-      <CardFooter className="flex justify-between items-center">
-        <h3 className="text-lg font-bold">Price: {meal?.price}tk</h3>
-        <Button asChild>
+      {/* ================= FOOTER ================= */}
+      <CardFooter className="flex items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <span className="text-lg font-bold text-primary">{taka(final)}</span>
+          {off > 0 && (
+            <span className="text-sm text-muted-foreground line-through">
+              {taka(price)}
+            </span>
+          )}
+        </div>
+        <Button size="sm" asChild className="shrink-0">
           <Link href={`/meals/${meal?.id}`}>View Details</Link>
         </Button>
       </CardFooter>
