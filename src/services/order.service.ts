@@ -42,33 +42,18 @@ const getProviderOrders = async () => {
 }
 
 const updateOderStatus = async (orderId: string, providerId: string, orderStatus: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/provider/orders/${orderId}`, {
-        method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-            Cookie: cookieStore.toString(),
-        },
-        body: JSON.stringify({ provider_id: providerId, order_status: orderStatus })
+    const result = await httpClient.patch(`${BACKEND_URL}/api/provider/orders/${orderId}`, { 
+        provider_id: providerId, 
+        order_status: orderStatus 
     });
-    const res = await result.json();
-
-    return res;
+    
+    return result;
 }
 
 const createUserOrder = async (payload: any) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/orders`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            Cookie: cookieStore.toString(),
-        },
-        body: JSON.stringify(payload)
-    });
-    const res = await result.json();
+    const result = await httpClient.post(`${BACKEND_URL}/api/orders`, payload);
 
-    return res;
+    return result;
 }
 
 const getUserOrders = async (queryString?: string) => {
@@ -78,18 +63,9 @@ const getUserOrders = async (queryString?: string) => {
 }
 
 const updateUserPendingOrderStatus = async (orderId: string, orderStatus: string) => {
-    const cookieStore = await cookies();
-    const result = await fetch(`${BACKEND_URL}/api/customer/orders/${orderId}`, {
-        method: "PATCH",
-        headers: {
-            "Content-Type": "application/json",
-            Cookie: cookieStore.toString(),
-        },
-        body: JSON.stringify({ order_status: orderStatus })
-    });
-    const res = await result.json();
+    const result = await httpClient.patch(`${BACKEND_URL}/api/customer/orders/${orderId}`, { order_status: orderStatus });
 
-    return res;
+    return result;
 }
 
 export const orderServices = {
