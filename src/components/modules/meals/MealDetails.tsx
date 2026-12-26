@@ -28,21 +28,22 @@ import { getMealById } from "@/actions/meal.action";
 import { getCurrentUser } from "@/actions/user.action";
 import { createCartWithCartItem } from "@/actions/cart.action";
 import { createWishList } from "@/actions/wishlist.action";
-import { createMealReview, getMealReview } from "@/actions/review.action";
 import {
   createCompareWithCompareItem,
   getUserCompare,
 } from "@/actions/compare.action";
 import { Roles } from "@/constants/roles";
-import { Rating } from "@/components/reui/rating";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MealImageCarousel from "./MealImageCarousel";
 import MealDetailsSkeleton from "./MealDetailsSkeleton";
+import MealReviews from "./reviews/MealReviews";
 
+// ============================================================
+// Helpers
+// ============================================================
 const initials = (name?: string) =>
   name
     ?.split(" ")
@@ -53,7 +54,7 @@ const initials = (name?: string) =>
 
 const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
 
-// Assumes discount_price is the final selling price, not the amount off
+// discount_price is the FINAL selling price (not the amount off)
 function getPricing(meal: any) {
   const price = Number(meal.price);
   const sale = Number(meal.discount_price);
@@ -96,11 +97,13 @@ const descriptionStyles = [
   "[&_li]:mb-2 [&_a]:text-primary [&_a]:underline",
 ].join(" ");
 
+// ============================================================
+// Component
+// ============================================================
 export default function MealDetails({ id }: { id: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState(1);
-  const [rating, setRating] = useState(0);
 
   // ============================================================
   // QUERIES
@@ -119,11 +122,6 @@ export default function MealDetails({ id }: { id: string }) {
     queryKey: ["meal", id],
     queryFn: () => getMealById(id),
     staleTime: 60 * 1000,
-  });
-
-  const { data: reviews = [] } = useQuery({
-    queryKey: ["meal-reviews", id],
-    queryFn: async () => (await getMealReview(id))?.reviews ?? [],
   });
 
   // ============================================================
@@ -151,7 +149,7 @@ export default function MealDetails({ id }: { id: string }) {
       toast.success(`Added ${vars.quantity} x ${meal?.title} to cart`, {
         id: ctx?.toastId,
       });
-      queryClient.invalidateQueries({ queryKey: ["cart"] });
+      queryClient.invalidateQueries({ queryKey: ["user-cart"] });
       queryClient.invalidateQueries({ queryKey: ["meal", id] });
     },
     onError: (e: any, _v, ctx) =>
@@ -165,7 +163,7 @@ export default function MealDetails({ id }: { id: string }) {
       if (!result?.id)
         return toast.error("Already in your wishlist", { id: ctx?.toastId });
       toast.success(`Added ${meal?.title} to wishlist`, { id: ctx?.toastId });
-      queryClient.invalidateQueries({ queryKey: ["wishlist"] });
+      queryClient.invalidateQueries({ queryKey: ["user-wishlist"] });
     },
     onError: (e: any, _v, ctx) =>
       toast.error(e?.message || "Failed to add to wishlist", {
@@ -173,24 +171,6 @@ export default function MealDetails({ id }: { id: string }) {
       }),
   });
 
-  const createReview = useMutation({
-    mutationFn: (p: { userId: string; comment: string; rating: number }) =>
-      createMealReview(p.userId, id, p.rating, p.comment),
-    onMutate: () => ({ toastId: toast.loading("Posting review") }),
-    onSuccess: (result: any, _v, ctx) => {
-      if (!result?.id)
-        return toast.error("Failed to post review", { id: ctx?.toastId });
-      toast.success("Review posted", { id: ctx?.toastId });
-      queryClient.invalidateQueries({ queryKey: ["meal-reviews", id] });
-      queryClient.invalidateQueries({ queryKey: ["meal", id] });
-    },
-    onError: (e: any, _v, ctx) =>
-      toast.error(e?.message || "Failed to post review", { id: ctx?.toastId }),
-  });
-
-  // ============================================================
-  // ✅ NEW — Add to Compare mutation
-  // ============================================================
   const addToCompare = useMutation({
     mutationFn: () => createCompareWithCompareItem({ mealId: id }),
     onMutate: () => ({ toastId: toast.loading("Adding to compare") }),
@@ -226,11 +206,11 @@ export default function MealDetails({ id }: { id: string }) {
   const inStock = meal.is_available && stock > 0;
   const qty = Math.min(quantity, Math.max(stock, 1));
   const { price, final, off } = getPricing(meal);
-  const count = reviews.length || meal.total_reviews || 0;
-  const average = reviews.length
-    ? reviews.reduce((s: number, r: any) => s + Number(r.rating), 0) /
-      reviews.length
-    : Number(meal.avg_rating ?? 0);
+
+  // ✅ Use backend-maintained meal stats directly
+  //    (recomputeMealStats updates these after every review mutation)
+  const count = meal.total_reviews ?? 0;
+  const average = Number(meal.avg_rating ?? 0);
 
   const description = cleanDescription(meal.description ?? "");
   const isHtml = /<[a-z][^>]*>/i.test(description);
@@ -268,30 +248,6 @@ export default function MealDetails({ id }: { id: string }) {
     }
   };
 
-  const handleReview = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const comment = String(new FormData(form).get("review") ?? "").trim();
-    if (!user?.id) return void toast.error("Log in to write a review");
-    if (!rating) return void toast.error("Choose a rating first");
-    if (!comment) return void toast.error("Review can't be empty");
-    createReview.mutate(
-      { userId: user.id, comment, rating },
-      {
-        onSuccess: (r: any) => {
-          if (!r?.id) return;
-          form.reset();
-          setRating(0);
-        },
-      },
-    );
-  };
-
-  // ============================================================
-  // ✅ NEW — Compare click handler
-  //   - not in compare → add
-  //   - already in compare → navigate to /compare page
-  // ============================================================
   const handleCompareClick = () => {
     if (isInCompare) {
       router.push("/compare");
@@ -309,6 +265,9 @@ export default function MealDetails({ id }: { id: string }) {
   ];
   const disabled = !inStock || addToCart.isPending;
 
+  // ============================================================
+  // RENDER
+  // ============================================================
   return (
     <section className="pb-28 pt-8 lg:py-16">
       <div className="container mx-auto px-4">
@@ -327,6 +286,7 @@ export default function MealDetails({ id }: { id: string }) {
         </nav>
 
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+          {/* ================= LEFT: IMAGE CAROUSEL ================= */}
           <div className="min-w-0">
             <MealImageCarousel
               key={id}
@@ -343,7 +303,9 @@ export default function MealDetails({ id }: { id: string }) {
             </MealImageCarousel>
           </div>
 
+          {/* ================= RIGHT: PRODUCT INFO ================= */}
           <div className="min-w-0 space-y-6">
+            {/* ---- Title + badges + pricing ---- */}
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <Badge variant={inStock ? "secondary" : "destructive"}>
@@ -373,15 +335,14 @@ export default function MealDetails({ id }: { id: string }) {
                   {taka(final)}
                 </span>
                 {off > 0 && (
-                  <>
-                    <span className="text-lg text-muted-foreground line-through">
-                      {taka(price)}
-                    </span>
-                  </>
+                  <span className="text-lg text-muted-foreground line-through">
+                    {taka(price)}
+                  </span>
                 )}
               </div>
             </div>
 
+            {/* ---- Delivery info ---- */}
             <div className="grid grid-cols-2 divide-x rounded-xl border">
               {[
                 [Clock, "Delivery time", meal.delivery_time ?? "30-45 min"],
@@ -401,6 +362,7 @@ export default function MealDetails({ id }: { id: string }) {
               ))}
             </div>
 
+            {/* ---- Quantity selector ---- */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center rounded-full border p-1">
                 <Button
@@ -435,6 +397,7 @@ export default function MealDetails({ id }: { id: string }) {
               </span>
             </div>
 
+            {/* ---- Action buttons ---- */}
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Button
@@ -454,6 +417,7 @@ export default function MealDetails({ id }: { id: string }) {
                   Buy now
                 </Button>
               </div>
+
               <div className="grid grid-cols-3 gap-3">
                 <Button
                   variant="outline"
@@ -467,7 +431,6 @@ export default function MealDetails({ id }: { id: string }) {
                   Wishlist
                 </Button>
 
-                {/* ✅ Compare — now functional */}
                 <Button
                   variant={isInCompare ? "default" : "outline"}
                   onClick={handleCompareClick}
@@ -496,6 +459,7 @@ export default function MealDetails({ id }: { id: string }) {
               </div>
             </div>
 
+            {/* ---- Details list ---- */}
             <dl>
               {details.map(([label, value]) => (
                 <div
@@ -510,6 +474,7 @@ export default function MealDetails({ id }: { id: string }) {
               ))}
             </dl>
 
+            {/* ---- Tags ---- */}
             {meal.tags?.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {meal.tags.map((t: string) => (
@@ -520,6 +485,7 @@ export default function MealDetails({ id }: { id: string }) {
               </div>
             )}
 
+            {/* ---- Provider card ---- */}
             <div className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
               <Avatar className="size-12">
                 <AvatarImage src={meal.provider?.image || undefined} />
@@ -544,12 +510,14 @@ export default function MealDetails({ id }: { id: string }) {
           </div>
         </div>
 
+        {/* ================= TABS ================= */}
         <Tabs defaultValue="description" className="mt-16 flex w-full flex-col">
           <TabsList>
             <TabsTrigger value="description">Description</TabsTrigger>
             <TabsTrigger value="reviews">Reviews ({count})</TabsTrigger>
           </TabsList>
 
+          {/* ---- Description tab ---- */}
           <TabsContent value="description" className="w-full pt-6">
             {!description ? (
               <p className="text-muted-foreground">No description added yet.</p>
@@ -566,94 +534,23 @@ export default function MealDetails({ id }: { id: string }) {
             )}
           </TabsContent>
 
+          {/* ---- Reviews tab (delegated to MealReviews) ---- */}
           <TabsContent
             value="reviews"
             forceMount
             className="pt-6 data-[state=inactive]:hidden"
           >
-            <div className="grid gap-10 lg:grid-cols-[2fr_3fr]">
-              <form
-                onSubmit={handleReview}
-                className="space-y-4 self-start rounded-xl border p-5"
-              >
-                <h2 className="text-xl font-bold">Write a review</h2>
-                <Rating
-                  rating={rating}
-                  editable
-                  showValue
-                  onRatingChange={setRating}
-                />
-                <Textarea
-                  name="review"
-                  aria-label="Your review"
-                  placeholder="How was the meal?"
-                />
-                <Button type="submit" disabled={createReview.isPending}>
-                  {createReview.isPending ? "Posting..." : "Post review"}
-                </Button>
-              </form>
-
-              <div className="space-y-5">
-                {reviews.length === 0 ? (
-                  <p className="text-muted-foreground">
-                    No reviews yet. Be the first to review.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-8">
-                    <div>
-                      <p className="text-5xl font-bold">{average.toFixed(1)}</p>
-                      <Stars rate={average} />
-                    </div>
-                    <div className="min-w-48 flex-1 space-y-1">
-                      {[5, 4, 3, 2, 1].map((n) => {
-                        const total = reviews.filter(
-                          (r: any) => Math.round(Number(r.rating)) === n,
-                        ).length;
-                        return (
-                          <div
-                            key={n}
-                            className="flex items-center gap-2 text-xs"
-                          >
-                            <span className="w-10">{n} star</span>
-                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                              <div
-                                className="h-full bg-yellow-500"
-                                style={{
-                                  width: `${(total / reviews.length) * 100}%`,
-                                }}
-                              />
-                            </div>
-                            <span className="w-6 text-right tabular-nums">
-                              {total}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                {reviews.map((r: any) => (
-                  <article key={r.id} className="flex gap-3 border-t pt-4">
-                    <Avatar>
-                      <AvatarImage src={r.user?.image || undefined} />
-                      <AvatarFallback>{initials(r.user?.name)}</AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 space-y-1">
-                      <p className="font-medium">{r.user?.name}</p>
-                      <Stars rate={Number(r.rating)} />
-                      <p className="text-sm text-muted-foreground wrap-break-word">
-                        {r.comment}
-                      </p>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
+            <MealReviews
+              mealId={id}
+              averageRating={average}
+              totalReviews={count}
+              currentUserId={user?.id}
+            />
           </TabsContent>
         </Tabs>
       </div>
 
-      {/* Mobile buy bar */}
+      {/* ================= MOBILE BUY BAR ================= */}
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
         <div>
           <p className="text-xs text-muted-foreground">
@@ -675,6 +572,9 @@ export default function MealDetails({ id }: { id: string }) {
   );
 }
 
+// ============================================================
+// Stars — small local component for the header rating display
+// ============================================================
 function Stars({ rate, count }: { rate: number; count?: number }) {
   const rounded = Math.round(rate * 2) / 2;
   return (

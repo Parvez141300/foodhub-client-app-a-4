@@ -16,7 +16,6 @@ const MealDetailsPage = async ({
 }) => {
   const { id } = await params;
   const queryClient = new QueryClient();
-  // A failed prefetch should not crash the page: the client retries it
   const ignore = () => {};
 
   await Promise.all([
@@ -29,7 +28,8 @@ const MealDetailsPage = async ({
     queryClient
       .query({
         queryKey: ["meal-reviews", id],
-        queryFn: async () => (await getMealReview(id))?.reviews ?? [],
+        // ✅ backend now returns { data, pagination } — read `.data`
+        queryFn: async () => (await getMealReview(id))?.data ?? [],
       })
       .catch(ignore),
     queryClient
