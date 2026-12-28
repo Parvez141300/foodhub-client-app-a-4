@@ -12,7 +12,8 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { cartTableColumn } from "./column/CartTableColumn";
+// ✅ Import helpers from the columns file — no separate pricing file needed
+import { cartTableColumn, getPricing, taka } from "./column/CartTableColumn";
 
 const ManageCartTable = ({ queryString }: { queryString: string }) => {
   const {
@@ -35,7 +36,6 @@ const ManageCartTable = ({ queryString }: { queryString: string }) => {
   const paginationMeta = cartResponse?.pagination;
   const cartId = cartResponse?.data?.id;
 
-  // ── Deleting state (wishlist pattern) ──
   const [deleting, setDeleting] = useState<ICartItemWithMeal | null>(null);
 
   const handleView = (item: ICartItemWithMeal) => {
@@ -46,15 +46,27 @@ const ManageCartTable = ({ queryString }: { queryString: string }) => {
     setDeleting(item);
   };
 
-  // ── Total calculation ──
-  const calculateTotal = () => {
-    return cartItems.reduce(
-      (total, item) => total + item.meal.price * item.quantity,
-      0,
-    );
-  };
+  // ============================================================
+  // Totals — discount-aware
+  // ============================================================
+  const totals = cartItems.reduce(
+    (acc, item) => {
+      const { final, price, saving } = getPricing(item.meal);
+      acc.subtotal += final * item.quantity;
+      acc.originalSubtotal += price * item.quantity;
+      acc.totalSaving += saving * item.quantity;
+      acc.deliveryFee += Number(item.meal.delivery_fee ?? 0);
+      return acc;
+    },
+    {
+      subtotal: 0,
+      originalSubtotal: 0,
+      totalSaving: 0,
+      deliveryFee: 0,
+    },
+  );
 
-  const subtotal = calculateTotal();
+  const grandTotal = totals.subtotal + totals.deliveryFee;
 
   return (
     <>
@@ -97,20 +109,52 @@ const ManageCartTable = ({ queryString }: { queryString: string }) => {
         {cartItems.length > 0 && (
           <div className="flex justify-end pt-4">
             <div className="w-full max-w-sm space-y-2">
+              {/* Original subtotal — shown only when there's a discount */}
+              {totals.totalSaving > 0 && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Original Subtotal:
+                  </span>
+                  <span className="font-medium text-muted-foreground line-through">
+                    {taka(totals.originalSubtotal)}
+                  </span>
+                </div>
+              )}
+
+              {/* Effective subtotal */}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal:</span>
-                <span className="font-medium">৳{subtotal}</span>
+                <span className="font-medium">{taka(totals.subtotal)}</span>
               </div>
+
+              {/* You save */}
+              {totals.totalSaving > 0 && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">You Save:</span>
+                  <span className="font-medium text-green-600">
+                    −{taka(totals.totalSaving)}
+                  </span>
+                </div>
+              )}
+
+              {/* Delivery */}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Delivery Fee:</span>
-                <span className="font-medium">৳0</span>
+                <span className="font-medium">
+                  {totals.deliveryFee > 0 ? taka(totals.deliveryFee) : "Free"}
+                </span>
               </div>
+
+              {/* Grand Total */}
               <div className="border-t pt-2 mt-2">
                 <div className="flex justify-between font-bold">
                   <span>Total:</span>
-                  <span className="text-lg text-primary">৳{subtotal}</span>
+                  <span className="text-lg text-primary">
+                    {taka(grandTotal)}
+                  </span>
                 </div>
               </div>
+
               <Button className="w-full" asChild>
                 <Link href="/customer-dashboard/checkout">
                   Proceed to checkout

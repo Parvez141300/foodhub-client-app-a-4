@@ -6,6 +6,60 @@ import { ICartItemWithMeal } from "@/types/cart.type";
 import { ColumnDef, createColumnHelper } from "@tanstack/react-table";
 import Image from "next/image";
 
+// ============================================================
+// Pricing helpers (inlined — no separate file)
+// ============================================================
+export interface IMealDiscount {
+  price: number;
+  discount_price?: number | null;
+  discount_start?: string | Date | null;
+  discount_end?: string | Date | null;
+}
+
+export interface IPriceInfo {
+  /** Original list price */
+  price: number;
+  /** Final effective price (discounted if active) */
+  final: number;
+  /** Discount percentage 0–100 */
+  off: number;
+  /** true when a discount is active */
+  hasDiscount: boolean;
+  /** Amount saved per unit */
+  saving: number;
+}
+
+/**
+ * Compute effective pricing for a meal.
+ * `discount_price` is the FINAL selling price when a discount is active.
+ */
+export function getPricing(meal: IMealDiscount): IPriceInfo {
+  const price = Number(meal.price ?? 0);
+  const sale = Number(meal.discount_price ?? 0);
+  const now = Date.now();
+  const active =
+    sale > 0 &&
+    sale < price &&
+    (!meal.discount_start || new Date(meal.discount_start).getTime() <= now) &&
+    (!meal.discount_end || new Date(meal.discount_end).getTime() >= now);
+
+  return {
+    price,
+    final: active ? sale : price,
+    off: active ? Math.round((1 - sale / price) * 100) : 0,
+    hasDiscount: active,
+    saving: active ? price - sale : 0,
+  };
+}
+
+/** Format a number as ৳ with thousand separators */
+export function taka(n: number) {
+  return `৳${Number(n).toLocaleString("en-US")}`;
+}
+
+// ============================================================
+// Columns
+// ============================================================
 const columnHelper = createColumnHelper<DataTableFeatures, ICartItemWithMeal>();
 
 export const cartTableColumn: ColumnDef<
@@ -49,11 +103,24 @@ export const cartTableColumn: ColumnDef<
     ),
   }),
 
-  // ৪. Unit Price
+  // ৪. Unit Price — effective price + strikethrough when discounted
   columnHelper.accessor((row) => row.meal.price, {
     id: "price",
     header: "Price",
-    cell: ({ row }) => `৳${row.original.meal.price}`,
+    cell: ({ row }) => {
+      const { final, price, hasDiscount, off } = getPricing(row.original.meal);
+      return (
+        <div className="flex flex-col">
+          <span className="font-medium">{taka(final)}</span>
+          {hasDiscount && (
+            <span className="text-xs text-muted-foreground">
+              <span className="line-through">{taka(price)}</span>
+              <span className="ml-1 text-destructive">-{off}%</span>
+            </span>
+          )}
+        </div>
+      );
+    },
   }),
 
   // ৫. Category
@@ -88,14 +155,32 @@ export const cartTableColumn: ColumnDef<
     ),
   }),
 
-  // ৯. Subtotal (price × quantity)
+  // ৯. Subtotal — effective × quantity + saved amount
   columnHelper.display({
     id: "subtotal",
     header: "Subtotal",
     cell: ({ row }) => {
-      const { price } = row.original.meal;
+      const { final, price, hasDiscount, saving } = getPricing(
+        row.original.meal,
+      );
       const { quantity } = row.original;
-      return <span className="font-semibold">৳{price * quantity}</span>;
+      const subtotal = final * quantity;
+      const originalTotal = price * quantity;
+      const savedTotal = saving * quantity;
+
+      return (
+        <div className="flex flex-col">
+          <span className="font-semibold">{taka(subtotal)}</span>
+          {hasDiscount && savedTotal > 0 && (
+            <span className="text-xs text-muted-foreground">
+              <span className="line-through">{taka(originalTotal)}</span>
+              <span className="ml-1 text-green-600">
+                save {taka(savedTotal)}
+              </span>
+            </span>
+          )}
+        </div>
+      );
     },
   }),
 
