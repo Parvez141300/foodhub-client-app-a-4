@@ -19,7 +19,7 @@ function getCountdown(target: number, now: number) {
 // ---------- single digit box ----------
 function DigitBox({ digit }: { digit: number }) {
   return (
-    <div className="flex h-14 w-9 items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary text-secondary-foreground shadow-sm sm:h-16 sm:w-11 md:w-12">
+    <div className="flex h-14 w-9 items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary text-primary shadow-sm sm:h-16 sm:w-11 md:w-12">
       <Counter
         value={digit}
         fontSize="inherit"
