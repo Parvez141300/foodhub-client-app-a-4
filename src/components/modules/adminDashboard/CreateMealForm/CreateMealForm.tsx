@@ -307,7 +307,8 @@ const CreateMealForm = () => {
       return { toastId };
     },
     onSuccess: (result, _vars, ctx) => {
-      if (result?.id) {
+      const created = result;
+      if (created?.id) {
         toast.success("Meal created successfully", { id: ctx?.toastId });
         queryClient.invalidateQueries({ queryKey: ["user-meals"] });
       } else {
