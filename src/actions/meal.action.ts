@@ -1,7 +1,7 @@
 "use server";
 
 import { mealService } from "@/services/meal.service"
-import { IMeal } from "@/types/meal.type";
+import { ICreateMealPayload, IMeal } from "@/types/meal.type";
 import { updateTag } from "next/cache";
 
 
@@ -22,7 +22,7 @@ export const getAllOrQueryUserMeal = async (queryString: string) => {
     return result;
 }
 
-export const createMeal = async (payload: Record<string, any>) => {
+export const createMeal = async (payload: ICreateMealPayload): Promise<IMeal> => {
     const result = await mealService.createMeal(payload);
     return result;
 }
