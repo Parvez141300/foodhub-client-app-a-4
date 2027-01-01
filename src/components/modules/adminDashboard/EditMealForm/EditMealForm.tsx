@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "@tanstack/react-form";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -61,36 +61,84 @@ import DOMPurify from "dompurify";
 // ---------- helpers ----------
 const stripHtml = (html: string) => html.replace(/<[^>]*>/g, "").trim();
 
-// ⚠️ slug readonly — schema-changeable নয়
-const mealFormSchema = z.object({
-  title: z.string().min(3, "Title must be at least 3 characters").max(250),
-  description: z.string().refine((val) => stripHtml(val).length >= 10, {
-    message: "Description must be at least 10 characters of visible text",
-  }),
-  category_id: z.string().min(1, "Please select a category"),
-  cuisine_id: z.string().min(1, "Please select cuisine"),
-  dietary_id: z.string().min(1, "Please select dietary"),
-  price: z
-    .string()
-    .refine((v) => v !== "" && Number(v) >= 1, "Price must be at least 1"),
-  discount_price: z.string(),
-  stock: z
-    .string()
-    .refine((v) => v !== "" && Number(v) >= 0, "Stock is required"),
-  sku: z.string(),
-  delivery_fee: z.string(),
-  delivery_time: z.string(),
-  tags: z.string(),
-  is_available: z.boolean(),
-  is_featured: z.boolean(),
-});
+const toLocalDateTimeString = (
+  date: Date | string | null | undefined,
+): string => {
+  if (!date) return "";
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+// ---------- schema ----------
+const mealFormSchema = z
+  .object({
+    title: z.string().min(3, "Title must be at least 3 characters").max(250),
+    description: z.string().refine((val) => stripHtml(val).length >= 10, {
+      message: "Description must be at least 10 characters of visible text",
+    }),
+    category_id: z.string().min(1, "Please select a category"),
+    cuisine_id: z.string().min(1, "Please select cuisine"),
+    dietery_id: z.string().min(1, "Please select dietary"), // 🔧
+    price: z
+      .string()
+      .refine((v) => v !== "" && Number(v) >= 1, "Price must be at least 1"),
+    discount_price: z.string(),
+    discount_start: z.string(), // 🆕
+    discount_end: z.string(), // 🆕
+    stock: z
+      .string()
+      .refine((v) => v !== "" && Number(v) >= 0, "Stock is required"),
+    sku: z.string(),
+    delivery_fee: z.string(),
+    delivery_time: z.string(),
+    tags: z.string(),
+    is_available: z.boolean(),
+    is_featured: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.discount_price && data.discount_price.trim() !== "") {
+      const dp = Number(data.discount_price);
+      const p = Number(data.price);
+      if (!isNaN(dp) && !isNaN(p) && dp >= p) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Discount price must be less than regular price",
+          path: ["discount_price"],
+        });
+      }
+      if (!data.discount_start) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Discount start is required when discount price is set",
+          path: ["discount_start"],
+        });
+      }
+      if (!data.discount_end) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Discount end is required when discount price is set",
+          path: ["discount_end"],
+        });
+      }
+      if (data.discount_start && data.discount_end) {
+        if (new Date(data.discount_end) <= new Date(data.discount_start)) {
+          ctx.addIssue({
+            code: "custom",
+            message: "End date must be after start date",
+            path: ["discount_end"],
+          });
+        }
+      }
+    }
+  });
 
 type MealFormValues = z.infer<typeof mealFormSchema>;
 
 const MAX_CAROUSEL = 5;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// ---------- helpers ----------
 const Section = ({
   title,
   description,
@@ -131,7 +179,7 @@ const HeadingButton = ({
   </button>
 );
 
-// ---------- outer wrapper (fetch + guard) ----------
+// ---------- outer wrapper ----------
 const EditMealForm = ({ mealId }: { mealId: string }) => {
   const { data: meal, isLoading } = useQuery({
     queryKey: ["meal", mealId],
@@ -148,8 +196,6 @@ const EditMealForm = ({ mealId }: { mealId: string }) => {
     );
   }
 
-  console.log("meal data", meal);
-
   if (!meal) {
     return (
       <Card className="w-full">
@@ -165,29 +211,22 @@ const EditMealForm = ({ mealId }: { mealId: string }) => {
 
 export default EditMealForm;
 
-// ---------- inner form (hooks + form) ----------
+// ---------- inner form ----------
 type MealImage = { id: string; image_url: string };
 
 const EditMealFormInner = ({ meal }: { meal: any }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // existing thumbnail URL (from DB)
-  // new thumbnail file (if user replaces)
   const [newThumbnail, setNewThumbnail] = useState<File | null>(null);
-
-  // kept existing carousel images (removable)
   const [existingImages, setExistingImages] = useState<MealImage[]>(
     (meal.images ?? []).map((img: any) => ({
       id: img.id,
       image_url: img.image_url,
     })),
   );
-
-  // new carousel files to upload
   const [newCarouselFiles, setNewCarouselFiles] = useState<File[]>([]);
 
-  // options
   const { data: categoryData } = useQuery({
     queryKey: ["categories", "meal-form"],
     queryFn: () => getAllCategory("?limit=100"),
@@ -218,19 +257,16 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
       existingImagesKept: MealImage[];
       newFiles: File[];
     }) => {
-      // 1. Thumbnail — upload only if new file, else keep existing
       const finalThumbnailUrl = newThumbnailFile
         ? await imageUploadToCloudinary(newThumbnailFile)
         : meal.image_url;
 
-      // 2. Upload new carousel files
       const uploadedNewImages = await Promise.all(
         newFiles.map(async (file) => ({
           image_url: await imageUploadToCloudinary(file),
         })),
       );
 
-      // 3. Combine — existing (with id) + new (without id)
       const images = [
         ...existingImagesKept.map((img) => ({
           id: img.id,
@@ -239,7 +275,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
         ...uploadedNewImages,
       ];
 
-      // 4. Sanitize description
       const cleanDescription = DOMPurify.sanitize(value.description, {
         ALLOWED_TAGS: [
           "p",
@@ -268,17 +303,25 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
         ALLOWED_ATTR: ["href", "target", "rel", "class", "style"],
       });
 
-      // 5. Build payload
+      const hasDiscount =
+        value.discount_price && value.discount_price.trim() !== "";
+
       const payload = {
         title: value.title,
         description: cleanDescription,
         category_id: value.category_id,
         cuisine_id: value.cuisine_id,
-        dietery_id: value.dietary_id,
+        dietery_id: value.dietery_id,
         price: Number(value.price),
-        discount_price: value.discount_price
-          ? Number(value.discount_price)
-          : null,
+        discount_price: hasDiscount ? Number(value.discount_price) : null,
+        discount_start:
+          hasDiscount && value.discount_start
+            ? new Date(value.discount_start).toISOString()
+            : null, // 🆕
+        discount_end:
+          hasDiscount && value.discount_end
+            ? new Date(value.discount_end).toISOString()
+            : null, // 🆕
         stock: Number(value.stock),
         sku: value.sku || undefined,
         delivery_fee: value.delivery_fee ? Number(value.delivery_fee) : 0,
@@ -324,10 +367,12 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
       description: meal.description ?? "",
       category_id: meal.category_id ?? "",
       cuisine_id: meal.cuisine_id ?? "",
-      dietary_id: meal.dietery_id ?? "",
+      dietery_id: meal.dietery_id ?? "", // 🔧
       price: String(meal.price ?? ""),
       discount_price:
         meal.discount_price != null ? String(meal.discount_price) : "",
+      discount_start: toLocalDateTimeString(meal.discount_start), // 🆕
+      discount_end: toLocalDateTimeString(meal.discount_end), // 🆕
       stock: String(meal.stock ?? ""),
       sku: meal.sku ?? "",
       delivery_fee: meal.delivery_fee != null ? String(meal.delivery_fee) : "",
@@ -336,9 +381,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
       is_available: !!meal.is_available,
       is_featured: !!meal.is_featured,
     } as MealFormValues,
-    validators: {
-      onSubmit: mealFormSchema,
-    },
+    validators: { onSubmit: mealFormSchema },
     onSubmit: async ({ value }) => {
       try {
         await updateMealMutation.mutateAsync({
@@ -348,58 +391,53 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
           newFiles: newCarouselFiles,
         });
       } catch {
-        // onError already handled
+        // handled in onError
       }
     },
   });
 
-  // ---------- thumbnail handlers ----------
+  const discountPriceValue = form.baseStore.state.values.discount_price;
+  const hasDiscount = !!discountPriceValue && discountPriceValue.trim() !== "";
+
+  // ---------- handlers ----------
   const handleThumbnailChange = (file: File | null) => {
-    if (!file) {
-      setNewThumbnail(null);
-      return;
-    }
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
-      return;
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      toast.error(`"${file.name}" exceeds 5MB limit`);
-      return;
-    }
+    if (!file) return setNewThumbnail(null);
+    if (!file.type.startsWith("image/"))
+      return toast.error("Please select an image file");
+    if (file.size > MAX_FILE_SIZE)
+      return toast.error(`"${file.name}" exceeds 5MB limit`);
     setNewThumbnail(file);
   };
 
-  // ---------- carousel handlers ----------
   const handleAddNewCarouselFiles = (files: FileList | null) => {
     if (!files) return;
     const incoming = Array.from(files);
     const tooBig = incoming.find((f) => f.size > MAX_FILE_SIZE);
-    if (tooBig) {
-      toast.error(`"${tooBig.name}" exceeds 5MB limit`);
-      return;
-    }
-
+    if (tooBig) return toast.error(`"${tooBig.name}" exceeds 5MB limit`);
     const totalAllowed = MAX_CAROUSEL - existingImages.length;
-    const merged = [...newCarouselFiles, ...incoming].slice(0, totalAllowed);
-    setNewCarouselFiles(merged);
+    setNewCarouselFiles(
+      [...newCarouselFiles, ...incoming].slice(0, totalAllowed),
+    );
   };
 
-  const removeNewCarouselFile = (idx: number) => {
+  const removeNewCarouselFile = (idx: number) =>
     setNewCarouselFiles(newCarouselFiles.filter((_, i) => i !== idx));
-  };
 
-  const removeExistingImage = (id: string) => {
+  const removeExistingImage = (id: string) =>
     setExistingImages(existingImages.filter((img) => img.id !== id));
-  };
 
   const totalImageCount = existingImages.length + newCarouselFiles.length;
   const canAddMore = totalImageCount < MAX_CAROUSEL;
 
-  // thumbnail preview
-  const thumbnailPreview = newThumbnail
-    ? URL.createObjectURL(newThumbnail)
-    : meal.image_url;
+  const thumbnailPreview = useMemo(() => {
+    if (newThumbnail) return URL.createObjectURL(newThumbnail);
+    return meal.image_url;
+  }, [newThumbnail, meal.image_url]);
+
+  const newCarouselPreviews = useMemo(
+    () => newCarouselFiles.map((f) => URL.createObjectURL(f)),
+    [newCarouselFiles],
+  );
 
   return (
     <Card className="w-full">
@@ -417,9 +455,8 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
           }}
           className="space-y-8"
         >
-          {/* ================= 1. BASIC INFO ================= */}
+          {/* ============ 1. BASIC INFO ============ */}
           <Section title="Basic Information">
-            {/* Slug — readonly */}
             <div className="rounded-md border bg-muted/40 p-3 flex items-start gap-2">
               <Info className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
               <div className="text-sm">
@@ -431,7 +468,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
               </div>
             </div>
 
-            {/* Title */}
             <form.Field name="title">
               {(field) => {
                 const isInvalid =
@@ -445,7 +481,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      placeholder="e.g. Beef Biryani Kacchi"
                     />
                     {isInvalid && (
                       <FieldError errors={field.state.meta.errors} />
@@ -455,7 +490,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
               }}
             </form.Field>
 
-            {/* Description */}
             <form.Field name="description">
               {(field) => {
                 const isInvalid =
@@ -520,7 +554,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
 
           <Separator />
 
-          {/* ================= 2. CLASSIFICATION ================= */}
+          {/* ============ 2. CLASSIFICATION ============ */}
           <Section
             title="Classification"
             description="Help customers find this meal"
@@ -533,7 +567,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={field.name}>Category *</FieldLabel>
                     <Select
-                      name={field.name}
                       value={field.state.value}
                       onValueChange={field.handleChange}
                     >
@@ -541,7 +574,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        {categories.map((c) => (
+                        {categories.map((c: any) => (
                           <SelectItem key={c.id} value={c.id}>
                             {c.name}
                           </SelectItem>
@@ -564,7 +597,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={field.name}>Cuisine *</FieldLabel>
                     <Select
-                      name={field.name}
                       value={field.state.value}
                       onValueChange={field.handleChange}
                     >
@@ -572,7 +604,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                         <SelectValue placeholder="Select cuisine" />
                       </SelectTrigger>
                       <SelectContent>
-                        {cuisines.map((c) => (
+                        {cuisines.map((c: any) => (
                           <SelectItem key={c.id} value={c.id}>
                             {c.name}
                           </SelectItem>
@@ -587,7 +619,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
               }}
             </form.Field>
 
-            <form.Field name="dietary_id">
+            <form.Field name="dietery_id">
               {(field) => {
                 const isInvalid =
                   field.state.meta.isTouched && !field.state.meta.isValid;
@@ -595,7 +627,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={field.name}>Dietary *</FieldLabel>
                     <Select
-                      name={field.name}
                       value={field.state.value}
                       onValueChange={field.handleChange}
                     >
@@ -603,7 +634,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                         <SelectValue placeholder="Select dietary" />
                       </SelectTrigger>
                       <SelectContent>
-                        {dieteries.map((d) => (
+                        {dieteries.map((d: any) => (
                           <SelectItem key={d.id} value={d.id}>
                             {d.name}
                           </SelectItem>
@@ -621,7 +652,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
 
           <Separator />
 
-          {/* ================= 3. PRICING & STOCK ================= */}
+          {/* ============ 3. PRICING & STOCK ============ */}
           <Section title="Pricing & Stock">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <form.Field name="price">
@@ -662,11 +693,66 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      placeholder="Leave empty if no discount"
+                      placeholder="Leave empty to remove discount"
                     />
                   </Field>
                 )}
               </form.Field>
+
+              {/* 🆕 Flash-sale dates */}
+              {hasDiscount && (
+                <>
+                  <form.Field name="discount_start">
+                    {(field) => {
+                      const isInvalid =
+                        field.state.meta.isTouched && !field.state.meta.isValid;
+                      return (
+                        <Field data-invalid={isInvalid}>
+                          <FieldLabel htmlFor={field.name}>
+                            Discount Start *
+                          </FieldLabel>
+                          <Input
+                            id={field.name}
+                            name={field.name}
+                            type="datetime-local"
+                            value={field.state.value}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            onBlur={field.handleBlur}
+                          />
+                          {isInvalid && (
+                            <FieldError errors={field.state.meta.errors} />
+                          )}
+                        </Field>
+                      );
+                    }}
+                  </form.Field>
+
+                  <form.Field name="discount_end">
+                    {(field) => {
+                      const isInvalid =
+                        field.state.meta.isTouched && !field.state.meta.isValid;
+                      return (
+                        <Field data-invalid={isInvalid}>
+                          <FieldLabel htmlFor={field.name}>
+                            Discount End *
+                          </FieldLabel>
+                          <Input
+                            id={field.name}
+                            name={field.name}
+                            type="datetime-local"
+                            value={field.state.value}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            onBlur={field.handleBlur}
+                          />
+                          {isInvalid && (
+                            <FieldError errors={field.state.meta.errors} />
+                          )}
+                        </Field>
+                      );
+                    }}
+                  </form.Field>
+                </>
+              )}
 
               <form.Field name="stock">
                 {(field) => {
@@ -702,7 +788,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      placeholder="Optional, e.g. BIR-001"
                     />
                   </Field>
                 )}
@@ -712,7 +797,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
 
           <Separator />
 
-          {/* ================= 4. DELIVERY & TAGS ================= */}
+          {/* ============ 4. DELIVERY & TAGS ============ */}
           <Section title="Delivery & Tags">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <form.Field name="delivery_fee">
@@ -772,12 +857,11 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
 
           <Separator />
 
-          {/* ================= 5. MEDIA ================= */}
+          {/* ============ 5. MEDIA ============ */}
           <Section
             title="Media"
             description="Replace thumbnail and manage carousel images"
           >
-            {/* Thumbnail */}
             <div>
               <FieldLabel>Thumbnail Image *</FieldLabel>
               <p className="text-xs text-muted-foreground mb-2">
@@ -785,7 +869,6 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                   ? "New thumbnail selected — will replace existing on save"
                   : "Current thumbnail — click + to replace"}
               </p>
-
               <div className="flex flex-wrap gap-3">
                 {thumbnailPreview ? (
                   <div className="relative group">
@@ -835,14 +918,12 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
               </div>
             </div>
 
-            {/* Carousel — existing + new */}
             <div>
               <FieldLabel>Additional Images</FieldLabel>
               <p className="text-xs text-muted-foreground mb-2">
                 {totalImageCount} / {MAX_CAROUSEL} images
               </p>
               <div className="flex flex-wrap gap-3">
-                {/* Existing images — removable */}
                 {existingImages.map((img) => (
                   <div key={img.id} className="relative group">
                     <img
@@ -861,11 +942,10 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
                   </div>
                 ))}
 
-                {/* New images */}
                 {newCarouselFiles.map((file, idx) => (
                   <div key={`new-${idx}`} className="relative group">
                     <img
-                      src={URL.createObjectURL(file)}
+                      src={newCarouselPreviews[idx]}
                       alt={file.name}
                       className="h-20 w-20 rounded-md border object-cover"
                     />
@@ -901,7 +981,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
 
           <Separator />
 
-          {/* ================= 6. SETTINGS ================= */}
+          {/* ============ 6. SETTINGS ============ */}
           <Section title="Settings">
             <form.Field name="is_available">
               {(field) => (
@@ -945,7 +1025,7 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
 
       <CardFooter className="flex justify-end gap-2 border-t pt-6">
         <form.Subscribe
-          selector={(state) => [state.canSubmit, state.isSubmitting]}
+          selector={(s) => [s.canSubmit, s.isSubmitting]}
           children={([canSubmit, isSubmitting]) => {
             const isUpdating = isSubmitting || updateMealMutation.isPending;
             return (
