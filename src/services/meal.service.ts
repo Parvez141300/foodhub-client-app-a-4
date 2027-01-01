@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { userServices } from "./user.service";
 import { httpClient } from "@/lib/http/httpClient";
 import { IPaginatedData } from "@/types/pagination.type";
-import { ICreateMealPayload, IMeal } from "@/types/meal.type";
+import { ICreateMealPayload, IMeal, IUpdateMealPayload } from "@/types/meal.type";
 import { updateTag } from "next/cache";
 
 interface GetMealsParams {
@@ -98,7 +98,10 @@ const getMealById = async (mealId: string) => {
     return result;
 }
 
-const updateMealById = async (mealId: string, payload: Record<string, any>) => {
+const updateMealById = async (
+    mealId: string,
+    payload: IUpdateMealPayload,
+): Promise<IMeal> => {
     const result = await httpClient.patch(`${BACKEND_URL}/api/user/meals/${mealId}`, payload);
     updateTag("meals");
     return result;

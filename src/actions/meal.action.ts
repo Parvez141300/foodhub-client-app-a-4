@@ -1,7 +1,7 @@
 "use server";
 
 import { mealService } from "@/services/meal.service"
-import { ICreateMealPayload, IMeal } from "@/types/meal.type";
+import { ICreateMealPayload, IMeal, IUpdateMealPayload } from "@/types/meal.type";
 import { updateTag } from "next/cache";
 
 
@@ -17,7 +17,7 @@ export const getAllOrQueryMeal = async (params?: Record<string, any>) => {
 }
 
 export const getAllOrQueryUserMeal = async (queryString: string) => {
-    const result  = await mealService.getAllOrQueryUserMeal(queryString);
+    const result = await mealService.getAllOrQueryUserMeal(queryString);
 
     return result;
 }
@@ -33,7 +33,10 @@ export const deleteUserMeal = async (mealId: string) => {
     return result;
 }
 
-export const updateMealById = async (mealId: string, payload: Record<string, any>) => {
+export const updateMealById = async (
+    mealId: string,
+    payload: IUpdateMealPayload,
+): Promise<IMeal> => {
     const result = await mealService.updateMealById(mealId, payload);
     updateTag('provider-meals');
     return result;
