@@ -40,6 +40,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MealImageCarousel from "./MealImageCarousel";
 import MealDetailsSkeleton from "./MealDetailsSkeleton";
 import MealReviews from "./reviews/MealReviews";
+import DiscountTimer from "./DiscountTimer";
 
 // ============================================================
 // Helpers
@@ -52,26 +53,34 @@ const initials = (name?: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
+const taka = (n: number) => `৳${Number(n ?? 0).toLocaleString("en-US")}`;
 
-// discount_price is the FINAL selling price (not the amount off)
 function getPricing(meal: any) {
-  const price = Number(meal.price);
-  const sale = Number(meal.discount_price);
+  const price = Number(meal?.price ?? 0);
+  const sale = Number(meal?.discount_price ?? 0);
   const now = Date.now();
-  const active =
-    sale > 0 &&
-    sale < price &&
-    (!meal.discount_start || new Date(meal.discount_start).getTime() <= now) &&
-    (!meal.discount_end || new Date(meal.discount_end).getTime() >= now);
+
+  const startOk =
+    !meal?.discount_start || new Date(meal.discount_start).getTime() <= now;
+  const endOk =
+    !meal?.discount_end || new Date(meal.discount_end).getTime() >= now;
+
+  const hasDiscountData = sale > 0 && sale < price;
+  const active = hasDiscountData && startOk && endOk;
+  const discountUpcoming =
+    hasDiscountData &&
+    !!meal?.discount_start &&
+    new Date(meal.discount_start).getTime() > now;
+
   return {
     price,
     final: active ? sale : price,
-    off: active ? Math.round((1 - sale / price) * 100) : 0,
+    off: active && price > 0 ? Math.round((1 - sale / price) * 100) : 0,
+    hasDiscountData,
+    discountUpcoming,
   };
 }
 
-// Drops pasted fonts and colors but keeps bold text
 function cleanDescription(html: string) {
   DOMPurify.addHook("uponSanitizeAttribute", (_node, data) => {
     if (data.attrName !== "style") return;
@@ -87,7 +96,6 @@ function cleanDescription(html: string) {
   return clean;
 }
 
-// Works without the typography plugin; [aria-level] covers pasted headings
 const descriptionStyles = [
   "w-full text-base leading-7 text-muted-foreground wrap-break-word",
   "[&_:is(h1,h2,h3,h4,[aria-level])]:mt-6 [&_:is(h1,h2,h3,h4,[aria-level])]:mb-3",
@@ -120,12 +128,16 @@ export default function MealDetails({ id }: { id: string }) {
     isError,
   } = useQuery({
     queryKey: ["meal", id],
-    queryFn: () => getMealById(id),
+    queryFn: async () => {
+      const res: any = await getMealById(id);
+      // unwrap { success, message, data } / { data } / raw
+      return res?.data ?? res;
+    },
     staleTime: 60 * 1000,
   });
 
   // ============================================================
-  // COMPARE — check if this meal is already in the list
+  // COMPARE
   // ============================================================
   const { data: compareData } = useQuery({
     queryKey: ["user-compare"],
@@ -133,7 +145,7 @@ export default function MealDetails({ id }: { id: string }) {
     staleTime: 60 * 1000,
   });
 
-  const compare = compareData?.data ?? null;
+  const compare = (compareData as any)?.data ?? compareData ?? null;
   const isInCompare =
     compare?.compareItems?.some((item: any) => item.meal_id === id) ?? false;
 
@@ -144,7 +156,8 @@ export default function MealDetails({ id }: { id: string }) {
     mutationFn: createCartWithCartItem,
     onMutate: () => ({ toastId: toast.loading("Adding to cart") }),
     onSuccess: (result: any, vars: any, ctx) => {
-      if (!result?.id)
+      const data = result?.data ?? result;
+      if (!data?.id)
         return toast.error("Failed to add to cart", { id: ctx?.toastId });
       toast.success(`Added ${vars.quantity} x ${meal?.title} to cart`, {
         id: ctx?.toastId,
@@ -160,7 +173,8 @@ export default function MealDetails({ id }: { id: string }) {
     mutationFn: () => createWishList(id),
     onMutate: () => ({ toastId: toast.loading("Adding to wishlist") }),
     onSuccess: (result: any, _v, ctx) => {
-      if (!result?.id)
+      const data = result?.data ?? result;
+      if (!data?.id)
         return toast.error("Already in your wishlist", { id: ctx?.toastId });
       toast.success(`Added ${meal?.title} to wishlist`, { id: ctx?.toastId });
       queryClient.invalidateQueries({ queryKey: ["user-wishlist"] });
@@ -175,7 +189,8 @@ export default function MealDetails({ id }: { id: string }) {
     mutationFn: () => createCompareWithCompareItem({ mealId: id }),
     onMutate: () => ({ toastId: toast.loading("Adding to compare") }),
     onSuccess: (result: any, _v, ctx) => {
-      if (!result?.id) {
+      const data = result?.data ?? result;
+      if (!data?.id) {
         return toast.error("Failed to add to compare", { id: ctx?.toastId });
       }
       toast.success(`Added ${meal?.title} to compare`, { id: ctx?.toastId });
@@ -202,18 +217,26 @@ export default function MealDetails({ id }: { id: string }) {
       </div>
     );
 
-  const stock: number = meal.stock ?? 0;
-  const inStock = meal.is_available && stock > 0;
+  // ---- safe normalization (missing data fallback) ----
+  const stock = Number(meal.stock ?? 0);
+  const isAvailable = meal.is_available ?? true;
+  const inStock = Boolean(isAvailable) && stock > 0;
   const qty = Math.min(quantity, Math.max(stock, 1));
-  const { price, final, off } = getPricing(meal);
 
-  // ✅ Use backend-maintained meal stats directly
-  //    (recomputeMealStats updates these after every review mutation)
-  const count = meal.total_reviews ?? 0;
+  const { price, final, off, hasDiscountData, discountUpcoming } =
+    getPricing(meal);
+
+  const lowStock = inStock && stock <= 5;
+  const count = Number(meal.total_reviews ?? 0);
   const average = Number(meal.avg_rating ?? 0);
+  const soldCount = Number(meal.sold_count ?? 0);
+  const tags: string[] = Array.isArray(meal.tags) ? meal.tags : [];
+  const images: any[] = Array.isArray(meal.images) ? meal.images : [];
 
   const description = cleanDescription(meal.description ?? "");
   const isHtml = /<[a-z][^>]*>/i.test(description);
+
+  const provider = meal.provider ?? null;
 
   const requireCustomer = (action: string) => {
     if (!user) return void toast.error(`Log in to ${action}`);
@@ -229,7 +252,8 @@ export default function MealDetails({ id }: { id: string }) {
       { userId: customer.id, mealId: id, quantity: qty },
       {
         onSuccess: (r: any) => {
-          if (buyNow && r?.id) router.push("/cart");
+          const data = r?.data ?? r;
+          if (buyNow && data?.id) router.push("/cart");
         },
       },
     );
@@ -257,12 +281,13 @@ export default function MealDetails({ id }: { id: string }) {
   };
 
   const details = [
-    ["Category", meal.category?.name],
-    ["Cuisine", meal.cuisine?.name],
-    ["Dietary", meal.dietery?.name],
+    ["Category", meal.category?.name ?? "Not listed"],
+    ["Cuisine", meal.cuisine?.name ?? "Not listed"],
+    ["Dietary", meal.dietery?.name ?? "Not listed"],
     ["Minimum order", "৳150"],
-    ["SKU", meal.sku],
+    ["SKU", meal.sku ?? "Not listed"],
   ];
+
   const disabled = !inStock || addToCart.isPending;
 
   // ============================================================
@@ -291,13 +316,16 @@ export default function MealDetails({ id }: { id: string }) {
             <MealImageCarousel
               key={id}
               mainImage={meal.image_url}
-              images={[...(meal.images ?? [])].sort(
-                (a: any, b: any) => a.sort_order - b.sort_order,
+              images={[...images].sort(
+                (a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
               )}
               alt={meal.title}
             >
               <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-2">
                 {off > 0 && <Badge variant="destructive">{off}% off</Badge>}
+                {discountUpcoming && (
+                  <Badge variant="secondary">Coming soon</Badge>
+                )}
                 {meal.is_featured && <Badge>Featured</Badge>}
               </div>
             </MealImageCarousel>
@@ -305,13 +333,15 @@ export default function MealDetails({ id }: { id: string }) {
 
           {/* ================= RIGHT: PRODUCT INFO ================= */}
           <div className="min-w-0 space-y-6">
-            {/* ---- Title + badges + pricing ---- */}
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <Badge variant={inStock ? "secondary" : "destructive"}>
                   {inStock ? <CircleCheck /> : <CircleX />}
                   {inStock ? "In stock" : "Out of stock"}
                 </Badge>
+                {lowStock && (
+                  <Badge variant="destructive">Only {stock} left</Badge>
+                )}
                 {meal.is_official && (
                   <Badge variant="outline">
                     <BadgeCheck />
@@ -319,37 +349,60 @@ export default function MealDetails({ id }: { id: string }) {
                   </Badge>
                 )}
               </div>
+
               <h1 className="text-4xl font-bold tracking-tight wrap-break-word lg:text-5xl">
                 {meal.title}
               </h1>
+
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Stars rate={average} count={count} />
-                {meal.sold_count > 0 && (
+                {soldCount > 0 && (
                   <span className="text-sm text-muted-foreground">
-                    {meal.sold_count} sold
+                    {soldCount} sold
                   </span>
                 )}
               </div>
+
+              {/* ---- Pricing ---- */}
               <div className="flex flex-wrap items-baseline gap-3">
                 <span className="text-3xl font-bold text-primary">
                   {taka(final)}
                 </span>
                 {off > 0 && (
-                  <span className="text-lg text-muted-foreground line-through">
-                    {taka(price)}
-                  </span>
+                  <>
+                    <span className="text-lg text-muted-foreground line-through">
+                      {taka(price)}
+                    </span>
+                    <Badge variant="destructive">
+                      Save {taka(price - final)}
+                    </Badge>
+                  </>
+                )}
+                {discountUpcoming && (
+                  <Badge variant="secondary">
+                    Will be {taka(Number(meal.discount_price))}
+                  </Badge>
                 )}
               </div>
+
+              {/* 🆕 React-Bits style countdown */}
+              {hasDiscountData &&
+                (meal.discount_start || meal.discount_end) && (
+                  <DiscountTimer
+                    startDate={meal.discount_start}
+                    endDate={meal.discount_end}
+                  />
+                )}
             </div>
 
             {/* ---- Delivery info ---- */}
             <div className="grid grid-cols-2 divide-x rounded-xl border">
               {[
-                [Clock, "Delivery time", meal.delivery_time ?? "30-45 min"],
+                [Clock, "Delivery time", meal.delivery_time || "30-45 min"],
                 [
                   Truck,
                   "Delivery fee",
-                  meal.delivery_fee ? taka(meal.delivery_fee) : "Free",
+                  meal.delivery_fee ? taka(Number(meal.delivery_fee)) : "Free",
                 ],
               ].map(([Icon, label, value]: any) => (
                 <div key={label} className="flex items-center gap-3 p-4">
@@ -467,17 +520,15 @@ export default function MealDetails({ id }: { id: string }) {
                   className="flex justify-between gap-4 border-b py-3 text-sm last:border-b-0"
                 >
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-right font-medium">
-                    {value ?? "Not listed"}
-                  </dd>
+                  <dd className="text-right font-medium">{value}</dd>
                 </div>
               ))}
             </dl>
 
             {/* ---- Tags ---- */}
-            {meal.tags?.length > 0 && (
+            {tags.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                {meal.tags.map((t: string) => (
+                {tags.map((t) => (
                   <Badge key={t} variant="outline">
                     #{t}
                   </Badge>
@@ -486,27 +537,35 @@ export default function MealDetails({ id }: { id: string }) {
             )}
 
             {/* ---- Provider card ---- */}
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
-              <Avatar className="size-12">
-                <AvatarImage src={meal.provider?.image || undefined} />
-                <AvatarFallback>{initials(meal.provider?.name)}</AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="font-semibold">{meal.provider?.name}</p>
-                <p className="break-all text-muted-foreground">
-                  {meal.provider?.email}
-                </p>
-                {meal.provider?.phone && (
-                  <p className="text-muted-foreground">{meal.provider.phone}</p>
+            {provider && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
+                <Avatar className="size-12">
+                  <AvatarImage src={provider.image || undefined} />
+                  <AvatarFallback>{initials(provider.name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-semibold">
+                    {provider.name ?? "Unknown Provider"}
+                  </p>
+                  {provider.email && (
+                    <p className="break-all text-muted-foreground">
+                      {provider.email}
+                    </p>
+                  )}
+                  {provider.phone && (
+                    <p className="text-muted-foreground">{provider.phone}</p>
+                  )}
+                </div>
+                {provider.id && (
+                  <Button variant="outline" asChild>
+                    <Link href={`/providers/${provider.id}`} target="_blank">
+                      <Store />
+                      View meals
+                    </Link>
+                  </Button>
                 )}
               </div>
-              <Button variant="outline" asChild>
-                <Link href={`/providers/${meal.provider?.id}`} target="_blank">
-                  <Store />
-                  View meals
-                </Link>
-              </Button>
-            </div>
+            )}
           </div>
         </div>
 
@@ -517,7 +576,6 @@ export default function MealDetails({ id }: { id: string }) {
             <TabsTrigger value="reviews">Reviews ({count})</TabsTrigger>
           </TabsList>
 
-          {/* ---- Description tab ---- */}
           <TabsContent value="description" className="w-full pt-6">
             {!description ? (
               <p className="text-muted-foreground">No description added yet.</p>
@@ -534,7 +592,6 @@ export default function MealDetails({ id }: { id: string }) {
             )}
           </TabsContent>
 
-          {/* ---- Reviews tab (delegated to MealReviews) ---- */}
           <TabsContent
             value="reviews"
             forceMount
@@ -573,7 +630,7 @@ export default function MealDetails({ id }: { id: string }) {
 }
 
 // ============================================================
-// Stars — small local component for the header rating display
+// Stars
 // ============================================================
 function Stars({ rate, count }: { rate: number; count?: number }) {
   const rounded = Math.round(rate * 2) / 2;
