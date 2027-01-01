@@ -345,7 +345,8 @@ const EditMealFormInner = ({ meal }: { meal: any }) => {
       return { toastId };
     },
     onSuccess: (result, _vars, ctx) => {
-      if (result?.id) {
+      const updated = result;
+      if (updated?.id) {
         toast.success("Meal updated successfully", { id: ctx?.toastId });
         queryClient.invalidateQueries({ queryKey: ["user-meals"] });
         queryClient.invalidateQueries({ queryKey: ["meal", meal.id] });

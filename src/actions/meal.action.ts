@@ -38,6 +38,7 @@ export const updateMealById = async (
     payload: IUpdateMealPayload,
 ): Promise<IMeal> => {
     const result = await mealService.updateMealById(mealId, payload);
+    console.log("updateMealById result:", result);
     updateTag('provider-meals');
     return result;
 }
