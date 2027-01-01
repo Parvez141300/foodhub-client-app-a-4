@@ -19,12 +19,28 @@ function getCountdown(target: number, now: number) {
 // ---------- single digit box ----------
 function DigitBox({ digit }: { digit: number }) {
   return (
-    <div className="flex h-14 w-9 items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary text-primary shadow-sm sm:h-16 sm:w-11 md:w-12">
+    <div
+      className="
+        flex h-14 w-8 items-center justify-center overflow-hidden rounded-xl
+        border border-primary/25
+        bg-linear-to-b from-secondary/90 via-secondary/70 to-card
+        shadow-sm shadow-primary/10 ring-1 ring-inset ring-primary/10
+        sm:h-18 sm:w-11 md:h-20 md:w-13
+      "
+    >
       <Counter
         value={digit}
-        fontSize="inherit"
-        fontWeight="inherit"
-        textColor="inherit"
+        fontSize="clamp(1.75rem, 5vw, 3.25rem)"
+        fontWeight={900}
+        textColor="transparent"
+        className="
+          **:data-numeral:bg-linear-to-b
+          **:data-numeral:from-foreground
+          **:data-numeral:via-foreground
+          **:data-numeral:to-primary
+          **:data-numeral:bg-clip-text
+          **:data-numeral:text-transparent
+        "
         direction="down"
         duration={0.7}
         bounce={0.25}
@@ -46,12 +62,12 @@ function TimeUnit({ value, label }: { value: number; label: string }) {
   const ones = value % 10;
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="flex gap-1 sm:gap-1.5">
+    <div className="flex flex-col items-center gap-1.5 sm:gap-2">
+      <div className="flex gap-0.5 sm:gap-1 md:gap-1.5">
         <DigitBox digit={tens} />
         <DigitBox digit={ones} />
       </div>
-      <span className="text-[11px] font-medium leading-none text-muted-foreground sm:text-xs">
+      <span className="text-[10px] font-semibold tracking-wide text-muted-foreground sm:text-xs md:text-sm">
         {label}
       </span>
     </div>
@@ -63,7 +79,12 @@ function Colon() {
   return (
     <div
       aria-hidden="true"
-      className="flex h-14 shrink-0 items-center justify-center pb-5 text-xl font-bold leading-none text-muted-foreground sm:h-16 sm:pb-6 sm:text-2xl"
+      className="
+        flex h-14 shrink-0 items-center justify-center
+        bg-linear-to-b from-primary via-foreground to-primary
+        bg-clip-text text-2xl font-black leading-none text-transparent
+        sm:h-18 sm:text-3xl md:h-20 md:text-4xl
+      "
     >
       :
     </div>
@@ -84,7 +105,7 @@ export default function DiscountTimer({
   endDate?: string | Date | null;
   title?: string;
 }) {
-  // 🔧 hydration-safe: SSR-এ null → return null; mount-এর পরে Date.now() নেওয়া হয়
+  // 🔧 hydration-safe: SSR → null; mount-এর পরে Date.now()
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -93,7 +114,6 @@ export default function DiscountTimer({
     return () => clearInterval(id);
   }, []);
 
-  // SSR + first client render — দুই জায়গাতেই null return → markup match
   if (now === null) return null;
 
   const start = startDate ? new Date(startDate).getTime() : NaN;
@@ -101,7 +121,6 @@ export default function DiscountTimer({
   const hasStart = Number.isFinite(start);
   const hasEnd = Number.isFinite(end);
 
-  // -------- determine phase --------
   let phase: Phase = "none";
   let target = 0;
 
@@ -114,8 +133,6 @@ export default function DiscountTimer({
   } else if (hasEnd && now >= end) {
     phase = "ended";
   }
-  // hasStart only, now >= start → no end date → no countdown
-  // no start & no end → none
 
   if (phase === "none" || phase === "ended") return null;
 
@@ -125,19 +142,36 @@ export default function DiscountTimer({
     title ?? (isUpcoming ? "Discount starts in" : "Flash sale ends in");
 
   return (
-    <div className="w-full max-w-155 rounded-2xl border border-border bg-card px-4 py-5 text-card-foreground shadow-sm sm:px-6">
+    <div
+      className="
+        relative w-full max-w-155 overflow-hidden rounded-2xl
+        border border-primary/20
+        bg-linear-to-br from-card via-card to-primary/15
+        px-3 py-5 text-card-foreground shadow-lg shadow-primary/5
+        before:absolute before:inset-x-0 before:top-0 before:h-px
+        before:bg-linear-to-r before:from-transparent before:via-primary/60 before:to-transparent
+        sm:px-6
+      "
+    >
       {/* Title */}
-      <div className="mb-4 flex items-center justify-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
+      <div className="mb-4 flex items-center justify-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
         {isUpcoming ? (
           <Clock className="size-4 text-muted-foreground" />
         ) : (
           <Zap className="size-4 text-destructive" />
         )}
-        <span>{heading}</span>
+        <span
+          className="
+            bg-linear-to-r from-foreground via-foreground/90 to-primary
+            bg-clip-text text-transparent
+          "
+        >
+          {heading}
+        </span>
       </div>
 
       {/* Countdown row */}
-      <div className="flex items-start justify-center gap-1.5 sm:gap-2">
+      <div className="flex items-start justify-center gap-1 sm:gap-2">
         <TimeUnit value={days} label="Days" />
         <Colon />
         <TimeUnit value={hours} label="Hours" />
